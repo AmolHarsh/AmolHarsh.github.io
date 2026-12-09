@@ -39,6 +39,18 @@
   --card-border-hover: rgba(4, 120, 87, 0.35);
   --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.05);
   --card-shadow-hover: 0 2px 6px rgba(16, 24, 40, 0.06), 0 18px 40px rgba(16, 24, 40, 0.1);
+
+  /* Paper thumbnail illustrations (PaperArt.tsx) */
+  --art-bg-a: #f8fafc;
+  --art-bg-b: #e8eef5;
+  --art-dot: rgba(51, 65, 85, 0.1);
+  --art-ink: #334155;
+  --art-soft: #94a3b8;
+  --art-faint: #cbd5e1;
+  --art-paper: #ffffff;
+  --art-acc: #059669;
+  --art-warm: #d97706;
+  --art-cool: #2563eb;
 }
 
 /* Dark theme overrides — same token names, different values. */
@@ -69,6 +81,17 @@
   --card-border-hover: rgba(52, 211, 153, 0.35);
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.22);
   --card-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.35);
+
+  --art-bg-a: #141a24;
+  --art-bg-b: #0b1018;
+  --art-dot: rgba(203, 213, 225, 0.08);
+  --art-ink: #cbd5e1;
+  --art-soft: #64748b;
+  --art-faint: #334155;
+  --art-paper: #1c2430;
+  --art-acc: #34d399;
+  --art-warm: #fbbf24;
+  --art-cool: #60a5fa;
 }
 
 html {
@@ -284,6 +307,42 @@ a {
   .rise {
     animation: rise 0.7s var(--ease) both;
   }
+
+  /* ================= Paper thumbnails ================= */
+  .thumb {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    border: 1px solid var(--card-border);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 16px rgba(16, 24, 40, 0.06);
+  }
+  .thumb svg {
+    transition: transform 0.6s var(--ease);
+  }
+  @media (hover: hover) {
+    .card:hover .thumb svg {
+      transform: scale(1.04);
+    }
+  }
+  .art .bg-a { stop-color: var(--art-bg-a); }
+  .art .bg-b { stop-color: var(--art-bg-b); }
+  .art .f-dot { fill: var(--art-dot); }
+  .art .f-ink { fill: var(--art-ink); }
+  .art .f-soft { fill: var(--art-soft); }
+  .art .f-faint { fill: var(--art-faint); }
+  .art .f-paper { fill: var(--art-paper); }
+  .art .f-acc { fill: var(--art-acc); }
+  .art .f-warm { fill: var(--art-warm); }
+  .art .f-cool { fill: var(--art-cool); }
+  .art .s-ink { stroke: var(--art-ink); }
+  .art .s-soft { stroke: var(--art-soft); }
+  .art .s-faint { stroke: var(--art-faint); }
+  .art .s-acc { stroke: var(--art-acc); }
+  .art .s-warm { stroke: var(--art-warm); }
+  .art .s-cool { stroke: var(--art-cool); }
+  .art text { font-family: var(--font-sans); }
+  .art .t-ink { fill: var(--art-ink); }
+  .art .t-soft { fill: var(--art-soft); }
 
   /* ================= News timeline ================= */
   .timeline {

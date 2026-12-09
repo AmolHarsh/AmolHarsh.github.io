@@ -169,6 +169,7 @@ export const publications = [
     authors: "A. Harsh, Z. Han, J. Lahoud, Y. Liu, R. M. Anwer, H. Cholakkal, S. Khan, F. S. Khan",
     title:
       "Ground3D-LMM: Fine-Grained 3D Point Grounding and Spatial Reasoning with LMM",
+    art: "ground3d" as const,
     venue: "European Conference on Computer Vision (ECCV)",
     year: 2026,
     status: "Accepted",
@@ -189,6 +190,7 @@ export const publications = [
       "A. Ahmadi, M. Rahaman, A. Harsh, X. Li, J. Yang, B. Ghanim, S. Dasgupta, T. Rahman, A. J. H. M. Houben, M. Hepokoski, J. H. Ix, R. Malhotra",
     title:
       "Associations of blood and urine mitochondrial DNA with kidney function and nailfold microvascular measures in chronic kidney disease: the MAP-CKD study",
+    art: "mapckd" as const,
     venue: "Kidney International Reports",
     year: 2026,
     status: "Accepted",
@@ -200,6 +202,7 @@ export const publications = [
       "M. Rahaman*, A. Harsh*, A. Ahmadi, J. Yang, B. Ghanim, S. Dasgupta, P. Kotanko, R. N. Weinreb, A. J. H. M. Houben, J. H. Ix, T. Rahman, R. Malhotra",
     title:
       "Time-Resolved Finger Nailfold Capillaroscopy for Dynamic Capillary Density Estimation",
+    art: "tnfc" as const,
     venue: "Scientific Reports (Nature Portfolio)",
     year: 2026,
     status: "Under Review",
@@ -211,6 +214,7 @@ export const publications = [
     authors:
       "A. Harsh, B. Prince, S. Siddharth, D. R. P. Muthirayan, K. S. Bhalla, E. S. Gupta, S. Sahu",
     title: "Enhancing Public Speaking Skills in Engineering Students Through AI",
+    art: "speaking" as const,
     venue: "IEEE Frontiers in Education Conference (FIE), Full Paper Track",
     year: 2025,
     status: "Published",
@@ -221,6 +225,7 @@ export const publications = [
     authors: "S. Siddharth, B. Prince, A. Harsh, S. Ramachandran",
     title:
       "‘The World of AI’: A Novel Approach to AI Literacy for First-Year Engineering Students",
+    art: "worldai" as const,
     venue:
       "Artificial Intelligence in Education (CORE-A) 2025 — Springer CCIS, vol. 2591",
     year: 2025,
@@ -231,6 +236,7 @@ export const publications = [
   {
     authors: "R. Malladi, A. Harsh, A. Sangwan, S. Chauhan, S. Manjanna",
     title: "SANGO: Socially Aware Navigation through Grouped Obstacles",
+    art: "sango" as const,
     venue: "Indian Control Conference (ICC-10)",
     year: 2024,
     status: "Published",

@@ -2,6 +2,7 @@ import { publications } from "@/content/data";
 import { Section } from "./Section";
 import { Reveal } from "./Reveal";
 import { LinkGlyph } from "./Icons";
+import { PaperArt } from "./PaperArt";
 
 function highlightAuthor(authors: string, me: string) {
   const parts = authors.split(me);
@@ -43,10 +44,15 @@ export function Publications() {
       <ol className="space-y-4 sm:space-y-5">
         {publications.map((p, idx) => (
           <Reveal as="li" key={idx} delay={idx * 60}>
-            <article className="card group flex gap-3 sm:gap-4 p-4 sm:p-6">
-              <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 font-mono text-xs text-accent">
-                {idx + 1}
-              </span>
+            <article className="card group flex flex-col sm:flex-row gap-4 sm:gap-5 p-4 sm:p-5">
+              <div className="relative shrink-0 sm:w-56">
+                <div className="thumb aspect-[16/10]">
+                  <PaperArt kind={p.art} />
+                </div>
+                <span className="absolute left-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-accent/25 bg-[var(--card-bg)] px-1.5 font-mono text-[0.7rem] text-accent shadow-sm">
+                  {idx + 1}
+                </span>
+              </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-medium leading-snug text-ink transition-colors duration-300 group-hover:text-accent">
                   {p.title}
