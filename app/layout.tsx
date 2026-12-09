@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { profile } from "@/content/data";
+import { BackgroundFx } from "@/components/BackgroundFx";
+import { Spotlight } from "@/components/Spotlight";
 
 export const metadata: Metadata = {
   title: `${profile.name} — ${profile.tagline}`,
@@ -26,6 +28,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: noFlash }} />
       </head>
       <body className="min-h-screen antialiased">
+        <BackgroundFx />
+        <Spotlight />
         {children}
         {/* Cloudflare Web Analytics */}
         <Script

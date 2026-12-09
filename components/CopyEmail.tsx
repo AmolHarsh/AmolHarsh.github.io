@@ -24,10 +24,10 @@ export function CopyEmail({ email }: { email: string }) {
       href={`mailto:${email}`}
       onClick={copy}
       title="Click to copy"
-      className="group inline-flex items-center gap-1.5 text-ink hover:text-accent transition-colors ulink"
+      className={`pill group ${copied ? "border-[var(--card-border-hover)] text-accent" : ""}`}
     >
       <MailIcon className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5" />
-      <span className="tabular-nums">{copied ? "Copied!" : email}</span>
+      <span aria-live="polite">{copied ? "Email copied" : email}</span>
     </a>
   );
 }

@@ -13,11 +13,37 @@
   --color-line: #e4e4e7;
   --color-ink: #18181b;
   --color-muted: #52525b;
-  --color-faint: #71717a;
+  /* Darker than zinc-500: small meta text must stay at 4.5:1 over the tinted background. */
+  --color-faint: #60606a;
   --color-accent: #047857;
   --color-warn: #b45309;
   --color-logo-card: #ffffff;
   --color-logo-card-alt: #27272a;
+}
+
+/* Effect and card tokens. Unlayered, so .dark below overrides them by source order. */
+:root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --fx-base: linear-gradient(180deg, #fbfcfd 0%, #f1f4f7 100%);
+  --fx-1: 16, 150, 120; /* emerald-teal, as an rgb triplet */
+  --fx-2: 227, 162, 26; /* amber */
+  --fx-3: 72, 118, 220; /* blue */
+  --fx-blob-1: 0.2;
+  --fx-blob-2: 0.16;
+  --fx-blob-3: 0.13;
+  --fx-dot: rgba(21, 23, 27, 0.11);
+  --fx-ring-1: rgba(4, 120, 87, 0.26);
+  --fx-ring-2: rgba(227, 162, 26, 0.32);
+  --fx-ring-3: rgba(21, 23, 27, 0.1);
+  --fx-cam-1: #059669;
+  --fx-cam-2: #e3a21a;
+
+  --card-bg: rgba(255, 255, 255, 0.8);
+  --card-border: rgba(24, 24, 27, 0.08);
+  --card-border-hover: rgba(4, 120, 87, 0.35);
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.05);
+  --card-shadow-hover: 0 2px 6px rgba(16, 24, 40, 0.06), 0 18px 40px rgba(16, 24, 40, 0.1);
 }
 
 /* Dark theme overrides — same token names, different values. */
@@ -27,11 +53,32 @@
   --color-line: #27272a;
   --color-ink: #fafafa;
   --color-muted: #a1a1aa;
-  --color-faint: #71717a;
+  /* Lighter than zinc-500, which only reached ~4.1:1 on near-black. */
+  --color-faint: #8e8e98;
   --color-accent: #34d399;
   --color-warn: #fcd34d;
   --color-logo-card: #ffffff;
   --color-logo-card-alt: #27272a;
+
+  --fx-base: linear-gradient(180deg, #09090b 0%, #0c1014 100%);
+  --fx-1: 52, 211, 153;
+  --fx-2: 251, 191, 36;
+  --fx-3: 96, 165, 250;
+  --fx-blob-1: 0.13;
+  --fx-blob-2: 0.08;
+  --fx-blob-3: 0.1;
+  --fx-dot: rgba(255, 255, 255, 0.07);
+  --fx-ring-1: rgba(52, 211, 153, 0.24);
+  --fx-ring-2: rgba(251, 191, 36, 0.22);
+  --fx-ring-3: rgba(255, 255, 255, 0.09);
+  --fx-cam-1: #34d399;
+  --fx-cam-2: #fbbf24;
+
+  --card-bg: rgba(24, 24, 27, 0.62);
+  --card-border: rgba(255, 255, 255, 0.07);
+  --card-border-hover: rgba(52, 211, 153, 0.35);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --card-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.35);
 }
 
 html {
@@ -39,6 +86,8 @@ html {
   /* Sticky header is 3.5rem; anchors land just below it. Sections must not
      add their own scroll-margin on top of this, or the offsets stack. */
   scroll-padding-top: 4rem;
+  /* Keep html background-free: body's color must propagate to the canvas so
+     the fixed .bg-fx layer (z-index -1) paints above it, not beneath it. */
 }
 
 body {
@@ -57,7 +106,324 @@ a {
   text-underline-offset: 3px;
 }
 
-/* ---- Scroll reveal ---- */
+/* ================= Page background =================
+   Drifting color fields, a slowly sliding dot grid, and two "cameras" orbiting
+   tilted rings. Adapted from the open-world-wm project page. */
+.bg-fx {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--fx-base);
+}
+.bg-fx .blob {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+.bg-fx .b1 {
+  width: 72vmax;
+  height: 72vmax;
+  left: -24vmax;
+  top: -30vmax;
+  opacity: var(--fx-blob-1);
+  background: radial-gradient(closest-side, rgb(var(--fx-1)), rgba(var(--fx-1), 0.35) 50%, rgba(var(--fx-1), 0));
+  animation: fx-a 26s ease-in-out infinite alternate;
+}
+.bg-fx .b2 {
+  width: 64vmax;
+  height: 64vmax;
+  right: -26vmax;
+  top: 6vh;
+  opacity: var(--fx-blob-2);
+  background: radial-gradient(closest-side, rgb(var(--fx-2)), rgba(var(--fx-2), 0.35) 50%, rgba(var(--fx-2), 0));
+  animation: fx-b 32s ease-in-out infinite alternate;
+}
+.bg-fx .b3 {
+  width: 68vmax;
+  height: 68vmax;
+  left: 6vw;
+  bottom: -44vmax;
+  opacity: var(--fx-blob-3);
+  background: radial-gradient(closest-side, rgb(var(--fx-3)), rgba(var(--fx-3), 0.35) 50%, rgba(var(--fx-3), 0));
+  animation: fx-c 38s ease-in-out infinite alternate;
+}
+.bg-fx .dots {
+  position: absolute;
+  inset: -26px;
+  background-image: radial-gradient(var(--fx-dot) 1px, transparent 1.6px);
+  background-size: 26px 26px;
+  /* Clear behind the text column; dots gather toward the edges. */
+  -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 90%);
+  mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 90%);
+  /* Moves exactly one cell per loop, so the repeat is seamless. */
+  animation: fx-dots 14s linear infinite;
+}
+.bg-fx svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bg-fx .ring {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.bg-fx .r1 { stroke: var(--fx-ring-1); }
+.bg-fx .r2 { stroke: var(--fx-ring-2); }
+.bg-fx .r3 { stroke: var(--fx-ring-3); stroke-dasharray: 4 8; }
+.bg-fx .cam1 { fill: var(--fx-cam-1); }
+.bg-fx .cam2 { fill: var(--fx-cam-2); }
+.bg-fx .halo1 { fill: rgba(var(--fx-1), 0.18); }
+.bg-fx .halo2 { fill: rgba(var(--fx-2), 0.2); }
+
+@keyframes fx-a {
+  50% { transform: translate3d(24vw, 18vh, 0) scale(1.15); }
+  100% { transform: translate3d(46vw, 6vh, 0) scale(0.92); }
+}
+@keyframes fx-b {
+  50% { transform: translate3d(-28vw, 24vh, 0) scale(0.9); }
+  100% { transform: translate3d(-10vw, 48vh, 0) scale(1.12); }
+}
+@keyframes fx-c {
+  50% { transform: translate3d(32vw, -20vh, 0) scale(1.1); }
+  100% { transform: translate3d(-8vw, -34vh, 0) scale(0.95); }
+}
+@keyframes fx-dots {
+  to { transform: translate3d(26px, 26px, 0); }
+}
+
+/* Component classes sit in the components layer so Tailwind utilities
+   (utilities layer, later) can still adjust them. Unlayered rules would
+   silently beat every utility. */
+@layer components {
+  /* ================= Cards ================= */
+  .card {
+    position: relative;
+    isolation: isolate; /* keeps the spotlight layer above the card's fill but below its text */
+    border-radius: 1rem;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    box-shadow: var(--card-shadow);
+    transition:
+      translate 0.35s var(--ease),
+      box-shadow 0.35s var(--ease),
+      border-color 0.35s ease;
+  }
+  /* Soft light that follows the pointer; Spotlight.tsx sets --mx / --my. */
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(var(--fx-1), 0.1), transparent 65%);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  @media (hover: hover) {
+    /* `translate`, not `transform`, so hover never fights the scroll-reveal transform. */
+    .card:hover {
+      translate: 0 -3px;
+      box-shadow: var(--card-shadow-hover);
+      border-color: var(--card-border-hover);
+    }
+    .card:hover::before {
+      opacity: 1;
+    }
+  }
+  /* A thin accent stroke across the top, for featured items. */
+  .card-accent::after {
+    content: "";
+    position: absolute;
+    left: 1.25rem;
+    right: 1.25rem;
+    top: -1px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-accent), rgb(var(--fx-2)));
+    opacity: 0.85;
+  }
+
+  /* ================= Buttons and chips ================= */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-ink);
+    white-space: nowrap;
+    transition:
+      translate 0.3s var(--ease),
+      border-color 0.3s ease,
+      color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    background: color-mix(in oklab, var(--color-canvas) 70%, transparent);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--color-muted);
+    white-space: nowrap;
+    transition:
+      translate 0.25s var(--ease),
+      border-color 0.25s ease,
+      color 0.25s ease;
+  }
+  @media (hover: hover) {
+    .pill:hover {
+      translate: 0 -2px;
+      border-color: var(--card-border-hover);
+      color: var(--color-accent);
+      box-shadow: 0 8px 20px rgba(var(--fx-1), 0.16);
+    }
+    a.chip:hover {
+      translate: 0 -1px;
+      border-color: var(--card-border-hover);
+      color: var(--color-accent);
+    }
+  }
+
+  /* ================= Section heading bar ================= */
+  .heading-bar {
+    display: block;
+    width: 2.75rem;
+    height: 3px;
+    margin-top: 0.85rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-accent), rgb(var(--fx-2)));
+    transform-origin: left;
+    transition: transform 0.9s var(--ease) 0.15s;
+  }
+
+  /* ================= Hero ================= */
+  /* Rotating gradient ring with a soft glow around the photo. */
+  .avatar-ring {
+    position: relative;
+    isolation: isolate;
+    border-radius: 9999px;
+    padding: 3px;
+  }
+  .avatar-ring::before,
+  .avatar-ring::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: conic-gradient(var(--color-accent), rgb(var(--fx-2)), rgb(var(--fx-3)), var(--color-accent));
+    animation: spin 10s linear infinite;
+  }
+  .avatar-ring::after {
+    inset: -8px;
+    filter: blur(18px);
+    opacity: 0.4;
+  }
+
+  /* Status badge with a light sweep across it every few seconds. */
+  .badge {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.8rem 0.3rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  }
+  .badge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 30%, rgba(var(--fx-1), 0.22) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: shimmer 5s var(--ease) 1.4s infinite;
+  }
+
+  /* Entry animation for the hero (above the fold, no observer needed). */
+  .rise {
+    animation: rise 0.7s var(--ease) both;
+  }
+
+  /* ================= News timeline ================= */
+  .timeline {
+    position: relative;
+  }
+  .timeline::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--color-accent), rgba(var(--fx-2), 0.5) 70%, transparent);
+    opacity: 0.6;
+  }
+  .tl-dot {
+    position: absolute;
+    left: 0;
+    top: 0.35rem;
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--color-canvas);
+    border: 2px solid var(--color-accent);
+  }
+  .tl-dot.live {
+    background: var(--color-accent);
+  }
+  .tl-dot.live::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: inherit;
+    border: 2px solid var(--color-accent);
+    opacity: 0;
+    animation: tl-ping 2.4s var(--ease) infinite;
+  }
+}
+
+.js .reveal:not([data-shown="true"]) .heading-bar {
+  transform: scaleX(0);
+}
+
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  40%,
+  100% { transform: translateX(100%); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tl-ping {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  80%,
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+/* ================= Scroll reveal ================= */
 /* Hidden only when JS is running (see the "js" class set in layout.tsx);
    with no JS, reveal content is plain, visible content. */
 .js .reveal:not([data-shown="true"]) {
@@ -66,86 +432,55 @@ a {
 }
 .reveal {
   transition:
-    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-.reveal[data-shown="true"] {
-  opacity: 1;
-  transform: none;
+    opacity 0.6s var(--ease),
+    transform 0.6s var(--ease);
 }
 
-/* ---- Entry animation for the hero (above the fold, no observer needed) ---- */
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
+/* ================= Small details ================= */
+@layer components {
+  /* Underline that grows from the left on hover. */
+  .ulink {
+    position: relative;
   }
-  to {
-    opacity: 1;
-    transform: none;
+  .ulink::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    height: 1px;
+    width: 100%;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.28s var(--ease);
   }
-}
-.rise {
-  animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+  .ulink:hover::after,
+  .ulink:focus-visible::after {
+    transform: scaleX(1);
+  }
 
-/* ---- Slow drifting glow behind the hero ---- */
-@keyframes drift {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
+  /* Logos gain a touch of depth when their card is hovered. */
+  .logo-card {
+    transition:
+      transform 0.3s var(--ease),
+      box-shadow 0.3s ease;
   }
-  50% {
-    transform: translate(4%, -6%) scale(1.12);
-  }
-}
-.drift {
-  animation: drift 18s ease-in-out infinite;
-}
-
-/* ---- Cards / list rows lift slightly on hover ---- */
-.lift {
-  transition:
-    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease;
-}
-@media (hover: hover) {
-  .lift:hover {
-    transform: translateY(-2px);
+  @media (hover: hover) {
+    .card:hover .logo-card {
+      transform: scale(1.06) rotate(-1.5deg);
+    }
   }
 }
 
-/* ---- Underline that grows from the left on hover ---- */
-.ulink {
-  position: relative;
-}
-.ulink::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -2px;
-  height: 1px;
-  width: 100%;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.ulink:hover::after,
-.ulink:focus-visible::after {
-  transform: scaleX(1);
+*:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
-/* ---- Logos gain a touch of depth on hover ---- */
-.logo-card {
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.3s ease;
-}
-@media (hover: hover) {
-  li:hover > .logo-card {
-    transform: scale(1.06) rotate(-1.5deg);
+@media print {
+  .bg-fx {
+    display: none;
   }
 }
 
@@ -159,15 +494,21 @@ a {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-  /* Same selector as the hiding rule above, so this one wins. */
+  /* Continuous decorative loops stop outright. (The orbiting cameras are SMIL,
+     paused in BackgroundFx.tsx.) */
+  .bg-fx *,
+  .avatar-ring::before,
+  .avatar-ring::after,
+  .badge::after,
+  .tl-dot.live::after {
+    animation: none !important;
+  }
+  /* Same selectors as the hiding rules above, so these win. */
   .js .reveal:not([data-shown="true"]) {
     opacity: 1;
     transform: none;
   }
-}
-
-*:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
+  .js .reveal:not([data-shown="true"]) .heading-bar {
+    transform: none;
+  }
 }

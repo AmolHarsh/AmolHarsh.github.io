@@ -75,7 +75,7 @@ export function MobileNav() {
           transition-all duration-200 ease-out
           ${open ? "visible opacity-100 translate-y-0" : "invisible opacity-0 -translate-y-1"}`}
       >
-        <ul className="mx-auto max-w-3xl px-6 py-2">
+        <ul className="mx-auto max-w-3xl px-4 sm:px-6 py-2">
           {navItems.map((it) => {
             const on = active === it.id;
             return (

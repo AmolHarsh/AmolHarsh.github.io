@@ -10,26 +10,18 @@ const social = [
 
 export function Hero() {
   return (
-    <section id="top" className="relative pt-14 sm:pt-20 pb-10">
-      {/* Soft drifting glow — purely decorative. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-32 h-72 w-72 rounded-full blur-3xl opacity-25 drift"
-        style={{ background: "radial-gradient(circle, var(--color-accent), transparent 65%)" }}
-      />
-
-      <div className="relative flex flex-col-reverse sm:flex-row sm:items-start sm:gap-8">
+    <section id="top" className="pt-12 sm:pt-20 pb-10 sm:pb-12">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:gap-10">
         <div className="flex-1 min-w-0">
-          <div
-            className="flex items-center gap-2 text-xs text-faint mb-4 rise"
-            style={{ animationDelay: "40ms" }}
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-60" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
-            </span>
-            {profile.badge}
-          </div>
+          {profile.badge && (
+            <div className="badge mb-5 text-xs text-muted rise" style={{ animationDelay: "40ms" }}>
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+              </span>
+              {profile.badge}
+            </div>
+          )}
 
           <h1
             className="text-4xl sm:text-5xl font-semibold tracking-tight text-ink rise"
@@ -42,59 +34,43 @@ export function Hero() {
           </p>
         </div>
 
-        <div className="mb-6 sm:mb-0 shrink-0 rise" style={{ animationDelay: "120ms" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={profile.avatar}
-            alt={profile.name}
-            className="h-40 w-40 sm:h-48 sm:w-48 rounded-full object-cover ring-2 ring-line shadow-xl
-              transition-transform duration-500 ease-out hover:scale-[1.04] hover:ring-accent"
-          />
+        <div className="mb-7 sm:mb-0 shrink-0 self-start sm:self-auto rise" style={{ animationDelay: "120ms" }}>
+          <div className="avatar-ring">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={profile.avatar}
+              alt={profile.name}
+              className="block h-36 w-36 sm:h-48 sm:w-48 rounded-full object-cover border-[3px] border-canvas"
+            />
+          </div>
         </div>
       </div>
 
-      <p
-        className="relative mt-6 max-w-2xl text-muted leading-relaxed rise"
-        style={{ animationDelay: "210ms" }}
-      >
+      <p className="mt-7 max-w-2xl text-muted leading-relaxed rise" style={{ animationDelay: "210ms" }}>
         {profile.blurb}
       </p>
 
-      <div
-        className="relative mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm rise"
-        style={{ animationDelay: "270ms" }}
-      >
+      <div className="mt-7 flex flex-wrap items-center gap-2.5 rise" style={{ animationDelay: "270ms" }}>
         <CopyEmail email={profile.email} />
-
         {social.map(({ href, label, Icon }) => (
-          <a
-            key={label}
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="group inline-flex items-center gap-1.5 text-ink hover:text-accent transition-colors ulink"
-          >
+          <a key={label} href={href} target="_blank" rel="noreferrer" className="pill group">
             <Icon className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5" />
             {label}
           </a>
         ))}
-
-        <span className="inline-flex items-center gap-1.5 text-faint">
+        <span className="ml-1 inline-flex items-center gap-1.5 text-sm text-faint">
           <PinIcon className="h-3.5 w-3.5" />
           {profile.location}
         </span>
       </div>
 
-      <div
-        className="relative mt-8 flex flex-wrap gap-2 rise"
-        style={{ animationDelay: "330ms" }}
-      >
+      <div className="mt-6 flex flex-wrap gap-2 rise" style={{ animationDelay: "330ms" }}>
         {profile.interests.map((tag) => (
           <span
             key={tag}
-            className="text-xs px-2.5 py-1 rounded-full bg-surface border border-line text-muted
-              transition-all duration-300 hover:border-accent hover:text-accent hover:-translate-y-0.5"
+            className="chip transition-colors duration-300 hover:border-[var(--card-border-hover)] hover:text-accent"
           >
+            <span className="h-1.5 w-1.5 rounded-full bg-accent/70" aria-hidden="true" />
             {tag}
           </span>
         ))}

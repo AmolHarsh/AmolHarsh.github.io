@@ -15,7 +15,7 @@ export default function Home() {
     <>
       <ScrollProgress />
       <Nav />
-      <main className="mx-auto max-w-3xl px-6">
+      <main className="mx-auto max-w-3xl px-4 sm:px-6">
         <Hero />
         <News />
         <Experience />

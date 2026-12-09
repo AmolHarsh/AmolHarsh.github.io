@@ -12,74 +12,64 @@ function highlightAuthor(authors: string, me: string) {
   );
 }
 
+function Status({ status }: { status: string }) {
+  const review = status === "Under Review";
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium not-italic ${
+        review ? "border-warn/30 bg-warn/10 text-warn" : "border-accent/30 bg-accent/10 text-accent"
+      }`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-3 w-3"
+        aria-hidden="true"
+      >
+        {review ? <path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /> : <path d="M20 6 9 17l-5-5" />}
+      </svg>
+      {status}
+    </span>
+  );
+}
+
 export function Publications() {
   return (
     <Section id="publications" title="Publications" kicker="Peer-reviewed & under review">
-      <ol className="space-y-7">
+      <ol className="space-y-4 sm:space-y-5">
         {publications.map((p, idx) => (
-          <Reveal as="li" key={idx} delay={idx * 60} className="flex gap-4 lift group">
-            <span className="text-xs font-mono text-faint mt-1 shrink-0 w-6 transition-colors duration-300 group-hover:text-accent">
-              [{idx + 1}]
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className="text-ink leading-snug font-medium group-hover:text-accent transition-colors duration-300">
-                {p.title}
-              </p>
-              <p className="text-sm text-muted mt-1">{highlightAuthor(p.authors, p.me)}</p>
-              <p className="text-sm text-faint mt-1">
-                <span className="italic">{p.venue}</span>
-                <span className="mx-2 text-line">·</span>
-                {p.year}
-                {p.status && (
-                  <>
-                    <span className="mx-2 text-line">·</span>
-                    <span
-                      className={`inline-flex items-center gap-1 ${
-                        p.status === "Under Review" ? "text-warn" : "text-accent"
-                      }`}
-                    >
-                      {p.status !== "Under Review" && (
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="h-3 w-3"
-                          aria-hidden="true"
-                        >
-                          <path d="M20 6 9 17l-5-5" />
-                        </svg>
-                      )}
-                      {p.status}
-                    </span>
-                  </>
-                )}
-                {"note" in p && p.note && (
-                  <>
-                    <span className="mx-2 text-line">·</span>
-                    <span className="italic">{p.note}</span>
-                  </>
-                )}
-              </p>
-              {p.links.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-3 text-xs">
-                  {p.links.map((l) => (
-                    <a
-                      key={l.label}
-                      href={l.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-muted hover:text-accent transition-colors ulink"
-                    >
-                      <LinkGlyph label={l.label} />
-                      {l.label}
-                    </a>
-                  ))}
+          <Reveal as="li" key={idx} delay={idx * 60}>
+            <article className="card group flex gap-3 sm:gap-4 p-4 sm:p-6">
+              <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 font-mono text-xs text-accent">
+                {idx + 1}
+              </span>
+              <div className="flex-1 min-w-0">
+                <h3 className="font-medium leading-snug text-ink transition-colors duration-300 group-hover:text-accent">
+                  {p.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">{highlightAuthor(p.authors, p.me)}</p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-faint">
+                  <span className="italic">{p.venue}</span>
+                  <span className="font-mono text-xs">{p.year}</span>
+                  {p.status && <Status status={p.status} />}
+                  {"note" in p && p.note && <span className="text-xs italic">{p.note}</span>}
                 </div>
-              )}
-            </div>
+                {p.links.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {p.links.map((l) => (
+                      <a key={l.label} href={l.href} target="_blank" rel="noreferrer" className="chip">
+                        <LinkGlyph label={l.label} />
+                        {l.label}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </article>
           </Reveal>
         ))}
       </ol>
