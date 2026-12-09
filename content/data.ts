@@ -2,7 +2,7 @@ export const profile = {
   name: "Amol Harsh",
   tagline: "M.Sc. Computer Vision @ MBZUAI",
   blurb:
-    "I am a Computer Vision M.Sc. student at MBZUAI, advised by Prof. Fahad Shahbaz Khan. My research is on 3D scene understanding and multimodal models, with applied work in healthcare imaging and robotics. I am currently a visiting researcher at Microsoft Research India, and previously worked at UC San Diego (MOSAIC Lab) and SUTD (MARVL Lab).",
+    "I am a Computer Vision M.Sc. student at MBZUAI, advised by Prof. Fahad Shahbaz Khan. My research is on 3D scene understanding and multimodal models, with applied work in healthcare imaging and robotics. I have held research positions at Microsoft Research India, UC San Diego (MOSAIC Lab), and SUTD (MARVL Lab).",
   badge: "Ground3D-LMM accepted at ECCV 2026",
   location: "Abu Dhabi, UAE",
   email: "Amol.Harsh@mbzuai.ac.ae",
@@ -32,7 +32,7 @@ export const news = [
   },
   {
     date: "Jul 2026",
-    text: "Ground3D-LMM accepted to ECCV 2026. The paper, code, and Ground3D dataset are now publicly available; the dataset has since passed 13,000 downloads on Hugging Face.",
+    text: "Ground3D-LMM accepted to ECCV 2026. The paper, code, and Ground3D dataset are now publicly available; the dataset has since reached nearly 90,000 downloads on Hugging Face.",
   },
   {
     date: "Jun 2026",
@@ -56,14 +56,14 @@ export const projects = [
       "Unified 3D LMM that, for the first time, jointly produces point-level 3D segmentation masks and metric-consistent numerical responses (size, distance, clearance) at object and part granularity.",
       "Proposed the 3D Grounded Measurement task and constructed Ground3D, a corpus of roughly 3M QA pairs across 2.5K ScanNet and ScanNet++ scenes with dense object and part annotations and multi-turn grounded dialogue.",
       "Achieves SOTA across object- and part-level grounding; +5.15% mIoU over Reason3D and ~20% improvement on ScanRefer instance grounding, with markedly lower metric error than image-only baselines.",
-      "Released the Ground3D dataset publicly on Hugging Face, with over 13,000 downloads to date.",
+      "Released the Ground3D dataset publicly on Hugging Face, with nearly 90,000 downloads to date.",
     ],
     tags: ["3D Vision", "LMMs", "Grounding", "Spatial Reasoning"],
     links: [
       { label: "arXiv", href: "https://arxiv.org/abs/2607.05493" },
       { label: "project page", href: "https://amolharsh.github.io/ground3d-lmm/" },
       { label: "code", href: "https://github.com/AmolHarsh/ground3d-lmm" },
-      { label: "dataset (13k+ downloads)", href: "https://huggingface.co/datasets/amolharsh/Ground3D_Dataset" },
+      { label: "dataset (~90k downloads)", href: "https://huggingface.co/datasets/amolharsh/Ground3D_Dataset" },
       { label: "video", href: "https://www.youtube.com/watch?v=UNkMmEFEBqQ" },
     ],
   },
@@ -73,15 +73,15 @@ export const projects = [
     title: "Open-World Evaluation and Repair of Video World Models",
     advisor: "Prof. Vineeth N. Balasubramanian",
     affiliation: "Microsoft Research India",
-    period: "Jun 2026 – Present",
-    status: "Ongoing",
+    period: "Jun 2026 – Sep 2026",
+    status: "Research internship",
     role: "Visiting Researcher",
     summary:
       "Characterizing and repairing object collapse in video world models when they are conditioned on rare or unseen concepts.",
     bullets: [
-      "Studying open-world failure modes in video world models, in particular object collapse for rare or unseen concepts under image-conditioned generation.",
-      "Developing a detect–repair–re-evaluate pipeline that identifies collapsed generations, augments object references, and reconditions the model without retraining.",
-      "Curating an object-centric benchmark spanning common, rare, and novel concepts to measure robustness across video world models.",
+      "Studied open-world failure modes in video world models, in particular object collapse for rare or unseen concepts under image-conditioned generation.",
+      "Developed a detect–repair–re-evaluate pipeline that identifies collapsed generations, augments object references, and reconditions the model without retraining.",
+      "Curated an object-centric benchmark spanning common, rare, and novel concepts to measure robustness across video world models.",
     ],
     tags: ["Video Generation", "World Models", "Robustness", "Benchmarking"],
     links: [],
@@ -178,7 +178,7 @@ export const publications = [
       { label: "project page", href: "https://amolharsh.github.io/ground3d-lmm/" },
       { label: "code", href: "https://github.com/AmolHarsh/ground3d-lmm" },
       {
-        label: "dataset (13k+ downloads)",
+        label: "dataset (~90k downloads)",
         href: "https://huggingface.co/datasets/amolharsh/Ground3D_Dataset",
       },
       { label: "video", href: "https://www.youtube.com/watch?v=UNkMmEFEBqQ" },
@@ -268,7 +268,7 @@ export const experience = [
     org: "Microsoft Research India",
     logo: "/logos/microsoft.svg",
     location: "Bangalore, India",
-    period: "Jun 2026 – Present",
+    period: "Jun 2026 – Sep 2026",
     advisor: "Prof. Vineeth N. Balasubramanian",
     bullets: [
       "Open-world evaluation and repair of video world models, characterizing object collapse for rare and unseen concepts under image-conditioned generation.",

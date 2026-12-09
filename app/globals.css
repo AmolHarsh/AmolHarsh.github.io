@@ -29,15 +29,10 @@
   --fx-1: 16, 150, 120; /* emerald-teal, as an rgb triplet */
   --fx-2: 227, 162, 26; /* amber */
   --fx-3: 72, 118, 220; /* blue */
-  --fx-blob-1: 0.2;
-  --fx-blob-2: 0.16;
-  --fx-blob-3: 0.13;
-  --fx-dot: rgba(21, 23, 27, 0.11);
-  --fx-ring-1: rgba(4, 120, 87, 0.26);
-  --fx-ring-2: rgba(227, 162, 26, 0.32);
-  --fx-ring-3: rgba(21, 23, 27, 0.1);
-  --fx-cam-1: #059669;
-  --fx-cam-2: #e3a21a;
+  --fx-wash-1: 0.1; /* static color wash behind the point cloud */
+  --fx-wash-2: 0.08;
+  --fx-point: 30, 41, 59; /* point-cloud dots (read by BackgroundFx.tsx) */
+  --fx-point-max: 0.3;
 
   --card-bg: rgba(255, 255, 255, 0.8);
   --card-border: rgba(24, 24, 27, 0.08);
@@ -64,15 +59,10 @@
   --fx-1: 52, 211, 153;
   --fx-2: 251, 191, 36;
   --fx-3: 96, 165, 250;
-  --fx-blob-1: 0.13;
-  --fx-blob-2: 0.08;
-  --fx-blob-3: 0.1;
-  --fx-dot: rgba(255, 255, 255, 0.07);
-  --fx-ring-1: rgba(52, 211, 153, 0.24);
-  --fx-ring-2: rgba(251, 191, 36, 0.22);
-  --fx-ring-3: rgba(255, 255, 255, 0.09);
-  --fx-cam-1: #34d399;
-  --fx-cam-2: #fbbf24;
+  --fx-wash-1: 0.09;
+  --fx-wash-2: 0.05;
+  --fx-point: 203, 213, 225;
+  --fx-point-max: 0.3;
 
   --card-bg: rgba(24, 24, 27, 0.62);
   --card-border: rgba(255, 255, 255, 0.07);
@@ -107,92 +97,24 @@ a {
 }
 
 /* ================= Page background =================
-   Drifting color fields, a slowly sliding dot grid, and two "cameras" orbiting
-   tilted rings. Adapted from the open-world-wm project page. */
+   A rippling 3D point cloud drawn on a canvas by BackgroundFx.tsx, over a
+   soft static color wash. */
 .bg-fx {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: var(--fx-base);
+  background:
+    radial-gradient(60% 50% at 10% 6%, rgba(var(--fx-1), var(--fx-wash-1)), transparent 70%),
+    radial-gradient(50% 45% at 94% 92%, rgba(var(--fx-2), var(--fx-wash-2)), transparent 70%),
+    var(--fx-base);
 }
-.bg-fx .blob {
-  position: absolute;
-  border-radius: 50%;
-  will-change: transform;
-}
-.bg-fx .b1 {
-  width: 72vmax;
-  height: 72vmax;
-  left: -24vmax;
-  top: -30vmax;
-  opacity: var(--fx-blob-1);
-  background: radial-gradient(closest-side, rgb(var(--fx-1)), rgba(var(--fx-1), 0.35) 50%, rgba(var(--fx-1), 0));
-  animation: fx-a 26s ease-in-out infinite alternate;
-}
-.bg-fx .b2 {
-  width: 64vmax;
-  height: 64vmax;
-  right: -26vmax;
-  top: 6vh;
-  opacity: var(--fx-blob-2);
-  background: radial-gradient(closest-side, rgb(var(--fx-2)), rgba(var(--fx-2), 0.35) 50%, rgba(var(--fx-2), 0));
-  animation: fx-b 32s ease-in-out infinite alternate;
-}
-.bg-fx .b3 {
-  width: 68vmax;
-  height: 68vmax;
-  left: 6vw;
-  bottom: -44vmax;
-  opacity: var(--fx-blob-3);
-  background: radial-gradient(closest-side, rgb(var(--fx-3)), rgba(var(--fx-3), 0.35) 50%, rgba(var(--fx-3), 0));
-  animation: fx-c 38s ease-in-out infinite alternate;
-}
-.bg-fx .dots {
-  position: absolute;
-  inset: -26px;
-  background-image: radial-gradient(var(--fx-dot) 1px, transparent 1.6px);
-  background-size: 26px 26px;
-  /* Clear behind the text column; dots gather toward the edges. */
-  -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 90%);
-  mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, transparent 35%, #000 90%);
-  /* Moves exactly one cell per loop, so the repeat is seamless. */
-  animation: fx-dots 14s linear infinite;
-}
-.bg-fx svg {
+.bg-fx canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.bg-fx .ring {
-  fill: none;
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.bg-fx .r1 { stroke: var(--fx-ring-1); }
-.bg-fx .r2 { stroke: var(--fx-ring-2); }
-.bg-fx .r3 { stroke: var(--fx-ring-3); stroke-dasharray: 4 8; }
-.bg-fx .cam1 { fill: var(--fx-cam-1); }
-.bg-fx .cam2 { fill: var(--fx-cam-2); }
-.bg-fx .halo1 { fill: rgba(var(--fx-1), 0.18); }
-.bg-fx .halo2 { fill: rgba(var(--fx-2), 0.2); }
-
-@keyframes fx-a {
-  50% { transform: translate3d(24vw, 18vh, 0) scale(1.15); }
-  100% { transform: translate3d(46vw, 6vh, 0) scale(0.92); }
-}
-@keyframes fx-b {
-  50% { transform: translate3d(-28vw, 24vh, 0) scale(0.9); }
-  100% { transform: translate3d(-10vw, 48vh, 0) scale(1.12); }
-}
-@keyframes fx-c {
-  50% { transform: translate3d(32vw, -20vh, 0) scale(1.1); }
-  100% { transform: translate3d(-8vw, -34vh, 0) scale(0.95); }
-}
-@keyframes fx-dots {
-  to { transform: translate3d(26px, 26px, 0); }
 }
 
 /* Component classes sit in the components layer so Tailwind utilities
@@ -494,9 +416,8 @@ a {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-  /* Continuous decorative loops stop outright. (The orbiting cameras are SMIL,
-     paused in BackgroundFx.tsx.) */
-  .bg-fx *,
+  /* Continuous decorative loops stop outright. (The canvas background draws a
+     single still frame on its own; see BackgroundFx.tsx.) */
   .avatar-ring::before,
   .avatar-ring::after,
   .badge::after,
