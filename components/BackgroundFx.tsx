@@ -3,56 +3,73 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Decorative background: a gently rippling 3D point cloud seen in perspective.
- * The camera drifts forward over it (faster as you scroll) and slowly sways;
- * every few seconds a scan pulse expands across the surface and lights up the
- * points it passes, joining them into a glowing wireframe patch: a nod to
- * point-level 3D grounding and reconstruction.
+ * Decorative background: gradient descent running live on a loss landscape.
  *
- * One canvas, ~40 fps, point count capped regardless of screen size. Colors
- * come from CSS tokens (--fx-point, --fx-1, --fx-2) so it follows the theme.
- * With reduced motion it draws a single still frame.
+ * The landscape is the site's point cloud seen in perspective, with contour
+ * lines and the valleys tinted. A ball descends with momentum, leaving a
+ * dotted trail; once it settles in a minimum (sometimes the global one,
+ * sometimes a local one) a ring marks it and a new ball starts elsewhere. A
+ * small readout shows the step, the loss and which kind of minimum it found.
+ * The valleys sit toward the screen edges so, on desktop, the descent plays
+ * out beside the content column.
+ *
+ * One canvas, ~40 fps, point count capped. Colors come from CSS tokens
+ * (--fx-point, --fx-1, --fx-2). Reduced motion: one still frame of a finished
+ * descent. Constants were tuned offline: balls settle in ~3-5 s.
  */
 
 type RGB = [number, number, number];
+type Feature = { x: number; z: number; a: number; s: number };
 
-// The camera looks steeply down so the dots spread evenly over the whole
-// screen; a shallower angle crams most rows into a thin band at the top.
 const CAM_H = 6; // camera height above the surface (world units)
-const PITCH = (52 * Math.PI) / 180; // how far below the horizon the camera looks
+const PITCH = (52 * Math.PI) / 180; // camera looks this far below the horizon
 const HALF_FOV_Y = (26 * Math.PI) / 180;
 const Z_NEAR = 1; // ground distance at the bottom edge of the screen
 const Z_FAR = 13; // ... and at the top edge
-const MIN_SPACING = 0.42; // grid spacing in world units (grows on big screens)
-const MAX_POINTS = 3000;
-// The field flows away from the camera (up the screen) over time and as you
-// scroll down: slower than the page, like ordinary parallax.
-const DRIFT = 0.22; // units per second
-const SCROLL_GAIN = 0.0025; // units per scrolled pixel
-const SWAY = 0.1; // yaw amplitude, radians
-const SWAY_PERIOD = 70; // seconds
-const PULSE_EVERY = 5200; // ms between scan pulses
-const PULSE_FIRST = 1200; // ms after load for the first one
-const PULSE_SPEED = 2.2; // ring growth, units per second
-const PULSE_LIFE = 3200; // ms
-const PULSE_BAND = 1.1; // ring thickness, units (wide enough to read as a curve, not a staircase)
-const PULSE_FILL = 0.4; // tint just behind the wavefront, like a segmented region
-const PULSE_TRAIL = 1.8; // how far behind the wavefront that tint lingers, units
-const MESH_MIN = 0.06; // glow needed before a point joins the wireframe patch
-const MESH_ALPHA = 0.6; // wireframe opacity at full glow
-const FRAME_MS = 1000 / 40;
+const MIN_SPACING = 0.42;
+const MAX_POINTS = 2800;
+const HEIGHT = 1.15; // world height per unit of loss
+const SWAY = 0.07; // slow camera yaw, radians
+const SWAY_PERIOD = 60; // seconds
+const SCROLL_YAW = 0.1; // extra yaw across a full page scroll
 
-const surface = (x: number, z: number, t: number) =>
-  0.16 * Math.sin(0.55 * x + 0.55 * t) +
-  0.14 * Math.sin(0.45 * z - 0.4 * t) +
-  0.08 * Math.sin(0.3 * (x + z) + 0.3 * t);
+// Landscape in screen-relative terms: u runs -1..1 across the view at depth z
+// (depth 4.7 is the middle of the screen). Negative a = valley, positive = hill.
+const FEATURES: [u: number, z: number, a: number][] = [
+  [-0.72, 4.6, -0.95], // deepest valley, left margin
+  [0.72, 6.4, -0.6], // local minimum, right margin
+  [0.1, 2.6, -0.45], // local minimum, behind the content
+  [0.05, 6.8, 0.45], // hills
+  [-0.85, 7.5, 0.4],
+  [0.88, 3.2, 0.35],
+];
+const BASE_LOSS = 1;
+const BOWL = 0.25; // gentle rise toward the screen edges
+const CONTOURS = [0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.35];
+
+// Optimizer: gradient descent with momentum.
+const LR = 0.35;
+const MOMENTUM = 0.85;
+const MAX_STEP = 0.45;
+const STEP_MS = 60;
+const HOLD_MS = 2600; // pause on a minimum before the next run
+const FADE_MS = 450; // a finished run fades out, the next one fades in
+const GLOBAL_TOL = 0.05; // loss gap that still counts as the global minimum
+const TRAIL_MAX = 160;
+const FRAME_MS = 1000 / 40;
+const HUD_MIN_WIDTH = 1120; // only where the margins have room for it
 
 const readRgb = (style: CSSStyleDeclaration, name: string, fallback: RGB): RGB => {
   const v = style.getPropertyValue(name).split(",").map((n) => parseFloat(n));
   return v.length === 3 && v.every(Number.isFinite) ? [v[0], v[1], v[2]] : fallback;
 };
-
 const css = (c: RGB) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+const mix = (a: RGB, b: RGB, t: number): RGB => [
+  Math.round(a[0] + (b[0] - a[0]) * t),
+  Math.round(a[1] + (b[1] - a[1]) * t),
+  Math.round(a[2] + (b[2] - a[2]) * t),
+];
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function BackgroundFx() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -66,32 +83,78 @@ export function BackgroundFx() {
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const start = performance.now();
+    const cp = Math.cos(PITCH);
+    const sp = Math.sin(PITCH);
 
     let W = 0;
     let H = 0;
     let F = 1; // focal length in px
-    let spacing = MIN_SPACING;
-    let cols = 0;
+    let feats: Feature[] = [];
+
+    // Surface points (static in world space) and their tint bucket.
     let xs = new Float32Array(0);
     let zs = new Float32Array(0);
-    // Per-frame scratch, one slot per grid point.
-    let px = new Float32Array(0); // screen x (NaN = not drawn)
-    let py = new Float32Array(0);
-    let pa = new Float32Array(0); // base alpha
-    let ps = new Float32Array(0); // size in px
-    let pg = new Float32Array(0); // pulse glow 0..1
-    let pc = new Uint8Array(0); // pulse color: 0 accent, 1 warm
+    let ys = new Float32Array(0);
+    let order = new Uint32Array(0); // indices grouped by tint bucket
+    const bucketEnd = [0, 0, 0];
+    // Contour segments per level: x0, z0, x1, z1, ...
+    let segs: Float32Array[] = [];
 
     let point: RGB = [30, 41, 59];
     let accent: RGB = [16, 150, 120];
     let warm: RGB = [227, 162, 26];
     let maxAlpha = 0.3;
 
-    const pulses: { x: number; z: number; t0: number; ci: 0 | 1 }[] = [];
-    let nextPulse = start + PULSE_FIRST;
-    let pulseCount = 0;
+    // Ball state.
+    let bx = 0;
+    let bz = 0;
+    let px = 0;
+    let pz = 0;
+    let vx = 0;
+    let vz = 0;
+    let step = 0;
+    let running = true;
+    let lastStep = start;
+    let bornAt = start;
+    let holdUntil = 0;
+    let settledAt = 0;
+    let globalMin = 0;
+    let atGlobal = false;
+    let trail: number[] = []; // positions the ball has left: x, height, z, ...
+
     let raf = 0;
     let lastDraw = 0;
+
+    const halfVis = (z: number) => ((CAM_H * sp + z * cp) * (W / 2)) / F;
+
+    const loss = (x: number, z: number) => {
+      let L = BASE_LOSS;
+      for (const f of feats) {
+        const dx = x - f.x;
+        const dz = z - f.z;
+        L += f.a * Math.exp(-(dx * dx + dz * dz) / (2 * f.s * f.s));
+      }
+      const u = x / halfVis(z);
+      return L + BOWL * u * u;
+    };
+
+    const grad = (x: number, z: number): [number, number] => {
+      const h = 0.01;
+      return [(loss(x + h, z) - loss(x - h, z)) / (2 * h), (loss(x, z + h) - loss(x, z - h)) / (2 * h)];
+    };
+
+    // Camera: yaw (slow sway + scroll), then pitch down; returns screen x, y, depth.
+    let cy = 1;
+    let sy = 0;
+    const project = (x: number, y: number, z: number): [number, number, number] | null => {
+      const yr = y - CAM_H;
+      const xr = x * cy - z * sy;
+      const zz = x * sy + z * cy;
+      const yc = yr * cp + zz * sp;
+      const zc = -yr * sp + zz * cp;
+      if (zc < 0.5) return null;
+      return [W / 2 + (xr * F) / zc, H / 2 - (yc * F) / zc, zc];
+    };
 
     const readTheme = () => {
       const s = getComputedStyle(document.documentElement);
@@ -100,6 +163,86 @@ export function BackgroundFx() {
       warm = readRgb(s, "--fx-2", warm);
       const a = parseFloat(s.getPropertyValue("--fx-point-max"));
       if (Number.isFinite(a)) maxAlpha = a;
+    };
+
+    const resetBall = (now: number) => {
+      for (let tries = 0; tries < 60; tries++) {
+        // Start high up, toward the sides, so the run is visible beside the content.
+        const u = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.6);
+        const z = 2.5 + Math.random() * 5;
+        const x = u * halfVis(z);
+        if (loss(x, z) > 0.9 || tries === 59) {
+          bx = px = x;
+          bz = pz = z;
+          break;
+        }
+      }
+      vx = vz = 0;
+      step = 0;
+      running = true;
+      lastStep = now;
+      bornAt = now;
+      trail = [];
+    };
+
+    const settle = (now: number) => {
+      running = false;
+      settledAt = now;
+      holdUntil = now + HOLD_MS;
+      atGlobal = loss(bx, bz) - globalMin < GLOBAL_TOL;
+    };
+
+    // One optimizer step: v <- momentum * v - lr * grad;  p <- p + v.
+    const advance = (now: number) => {
+      const [gx, gz] = grad(bx, bz);
+      vx = MOMENTUM * vx - LR * gx;
+      vz = MOMENTUM * vz - LR * gz;
+      const speed = Math.hypot(vx, vz);
+      if (speed > MAX_STEP) {
+        vx = (vx / speed) * MAX_STEP;
+        vz = (vz / speed) * MAX_STEP;
+      }
+      trail.push(bx, HEIGHT * loss(bx, bz), bz);
+      if (trail.length > TRAIL_MAX * 3) trail.splice(0, 3);
+      px = bx;
+      pz = bz;
+      bx += vx;
+      bz += vz;
+      step++;
+      if (bz < Z_NEAR + 0.2 || bz > Z_FAR - 0.3 || Math.abs(bx / halfVis(bz)) > 1.1) {
+        resetBall(now); // rolled out of view
+        return;
+      }
+      if (Math.hypot(gx, gz) < 0.012 && Math.hypot(vx, vz) < 0.004) settle(now);
+    };
+
+    const marching = (level: number, vals: Float32Array, nx: number, nz: number, x0: number, cell: number) => {
+      const out: number[] = [];
+      const at = (i: number, j: number) => vals[j * (nx + 1) + i];
+      const cross = (xa: number, za: number, va: number, xb: number, zb: number, vb: number) => {
+        const t = (level - va) / (vb - va);
+        out.push(xa + (xb - xa) * t, za + (zb - za) * t);
+      };
+      for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+          const xa = x0 + i * cell;
+          const xb = xa + cell;
+          const za = Z_NEAR + j * cell;
+          const zb = za + cell;
+          const v0 = at(i, j);
+          const v1 = at(i + 1, j);
+          const v2 = at(i + 1, j + 1);
+          const v3 = at(i, j + 1);
+          const before = out.length;
+          if (v0 > level !== v1 > level) cross(xa, za, v0, xb, za, v1);
+          if (v1 > level !== v2 > level) cross(xb, za, v1, xb, zb, v2);
+          if (v2 > level !== v3 > level) cross(xb, zb, v2, xa, zb, v3);
+          if (v3 > level !== v0 > level) cross(xa, zb, v3, xa, za, v0);
+          const n = (out.length - before) / 2;
+          if (n !== 2 && n !== 4) out.length = before; // degenerate cell
+        }
+      }
+      return new Float32Array(out);
     };
 
     const layout = () => {
@@ -111,164 +254,215 @@ export function BackgroundFx() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       F = H / 2 / Math.tan(HALF_FOV_Y);
 
-      // Just wide enough to reach the screen edges at the far plane.
+      feats = FEATURES.map(([u, z, a]) => {
+        const hv = halfVis(z);
+        return { x: u * hv, z, a, s: clamp(0.35 * hv, 1.2, 3.5) };
+      });
+
+      // Surface points.
       const halfW = ((Z_FAR * (W / 2)) / F) * 1.15 + 2;
       const area = 2 * halfW * (Z_FAR - Z_NEAR);
-      spacing = Math.max(MIN_SPACING, Math.sqrt(area / MAX_POINTS));
-      cols = Math.ceil((2 * halfW) / spacing);
+      const spacing = Math.max(MIN_SPACING, Math.sqrt(area / MAX_POINTS));
+      const cols = Math.ceil((2 * halfW) / spacing);
       const rows = Math.ceil((Z_FAR - Z_NEAR) / spacing);
       const n = cols * rows;
       xs = new Float32Array(n);
       zs = new Float32Array(n);
-      px = new Float32Array(n);
-      py = new Float32Array(n);
-      pa = new Float32Array(n);
-      ps = new Float32Array(n);
-      pg = new Float32Array(n);
-      pc = new Uint8Array(n);
+      ys = new Float32Array(n);
+      const bucket = new Uint8Array(n);
       let i = 0;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          xs[i] = -halfW + c * spacing;
-          zs[i] = Z_NEAR + r * spacing;
+          const x = -halfW + c * spacing;
+          const z = Z_NEAR + r * spacing;
+          const L = loss(x, z);
+          xs[i] = x;
+          zs[i] = z;
+          ys[i] = HEIGHT * L;
+          bucket[i] = L < 0.5 ? 2 : L < 0.75 ? 1 : 0; // tint the valleys
           i++;
         }
       }
+      order = new Uint32Array(n);
+      let k = 0;
+      for (let b = 0; b < 3; b++) {
+        for (let j = 0; j < n; j++) if (bucket[j] === b) order[k++] = j;
+        bucketEnd[b] = k;
+      }
+
+      // Contour lines (marching squares on a finer world grid).
+      const cell = 0.25;
+      const nx = Math.ceil((2 * halfW) / cell);
+      const nz = Math.ceil((Z_FAR - Z_NEAR) / cell);
+      const vals = new Float32Array((nx + 1) * (nz + 1));
+      globalMin = Infinity;
+      for (let j = 0; j <= nz; j++) {
+        for (let ii = 0; ii <= nx; ii++) {
+          const v = loss(-halfW + ii * cell, Z_NEAR + j * cell);
+          vals[j * (nx + 1) + ii] = v;
+          globalMin = Math.min(globalMin, v);
+        }
+      }
+      segs = CONTOURS.map((level) => marching(level, vals, nx, nz, -halfW, cell));
     };
 
     const draw = (now: number) => {
       const still = motion.matches;
       const t = still ? 0 : (now - start) / 1000;
-      const travel = still ? 0 : -(t * DRIFT + window.scrollY * SCROLL_GAIN);
-      // Shift the grid by the fractional part of the travel only: in world
-      // space every point stays put, so the flow is seamless.
-      const frac = travel - spacing * Math.floor(travel / spacing);
-      const yaw = still ? 0 : SWAY * Math.sin((t * 2 * Math.PI) / SWAY_PERIOD);
-      const cy = Math.cos(yaw);
-      const sy = Math.sin(yaw);
-      const cp = Math.cos(PITCH);
-      const sp = Math.sin(PITCH);
-      const depth = Z_FAR - Z_NEAR;
-      const n = xs.length;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const yaw = still ? 0 : SWAY * Math.sin((t * 2 * Math.PI) / SWAY_PERIOD) + SCROLL_YAW * (window.scrollY / maxScroll - 0.5);
+      cy = Math.cos(yaw);
+      sy = Math.sin(yaw);
 
-      if (!still && now >= nextPulse) {
-        // Somewhere in the visible middle distance, fixed in world space so it
-        // flows with the surface.
-        const zr = Z_NEAR + 2 + Math.random() * 6;
-        const halfVis = (zr * (W / 2)) / F;
-        pulses.push({
-          x: (Math.random() * 2 - 1) * 0.7 * halfVis,
-          z: zr + travel,
-          t0: now,
-          ci: pulseCount++ % 2 === 0 ? 0 : 1,
-        });
-        nextPulse = now + PULSE_EVERY;
-      }
-      for (let k = pulses.length - 1; k >= 0; k--) {
-        if (now - pulses[k].t0 > PULSE_LIFE) pulses.splice(k, 1);
-      }
-
-      // Pass 1: project every point, work out its alpha, size and pulse glow.
-      for (let i = 0; i < n; i++) {
-        px[i] = NaN;
-        pg[i] = 0;
-        const x = xs[i];
-        const zr = zs[i] - frac; // camera-relative depth
-        const wz = zr + travel; // world depth, for the surface and the pulses
-        const y = surface(x, wz, t) - CAM_H;
-
-        const xr = x * cy - zr * sy;
-        const zz = x * sy + zr * cy;
-        const yc = y * cp + zz * sp;
-        const zc = -y * sp + zz * cp;
-        if (zc < 0.5) continue;
-
-        const sx = W / 2 + (xr * F) / zc;
-        const syy = H / 2 - (yc * F) / zc;
-        if (sx < -6 || sx > W + 6 || syy < -6 || syy > H + 6) continue;
-
-        // Near points (bottom of the screen) read stronger; the far edge (top,
-        // behind the hero text) fades out, so rows leave there invisibly.
-        const nearness = 1 - (zr - Z_NEAR) / depth;
-        const farFade = Math.min(1, (Z_FAR - zr) / (depth * 0.3));
-        const a = maxAlpha * (0.35 + 0.65 * nearness) * farFade;
-        if (a < 0.01) continue;
-
-        let glow = 0;
-        let ci = 0;
-        for (const p of pulses) {
-          const age = (now - p.t0) / PULSE_LIFE;
-          const radius = (PULSE_SPEED * (now - p.t0)) / 1000;
-          const d = Math.hypot(x - p.x, wz - p.z);
-          const band = 1 - Math.abs(d - radius) / PULSE_BAND;
-          // Bright at the expanding edge, with a softer tint trailing behind it
-          // that dissolves, so only a band is lit rather than the whole disk.
-          let g = band > 0 ? band * (1 - age) : 0;
-          if (d < radius) g = Math.max(g, PULSE_FILL * (1 - age) * Math.exp(-(radius - d) / PULSE_TRAIL));
-          if (g > glow) {
-            glow = g;
-            ci = p.ci;
+      if (!still) {
+        if (running) {
+          // Fixed step rate whatever the display's refresh rate; no burst after a pause.
+          if (now - lastStep > STEP_MS * 4) lastStep = now - STEP_MS;
+          if (now - lastStep >= STEP_MS) {
+            lastStep += STEP_MS;
+            advance(now);
           }
+        } else if (now >= holdUntil) {
+          resetBall(now);
         }
-
-        px[i] = sx;
-        py[i] = syy;
-        pa[i] = a;
-        ps[i] = Math.max(1.1, Math.min(3.4, 16 / zc));
-        pg[i] = glow * farFade;
-        pc[i] = ci;
       }
+      // A finished run fades out and the next one fades in.
+      const vis = still
+        ? 1
+        : clamp((now - bornAt) / FADE_MS, 0, 1) * (running ? 1 : clamp((holdUntil - now) / FADE_MS, 0, 1));
 
       ctx.clearRect(0, 0, W, H);
+      const depth = Z_FAR - Z_NEAR;
 
-      // Pass 2: where a pulse is passing, join neighbouring points into a
-      // glowing wireframe patch, like a surface being reconstructed. Edges are
-      // batched into one path per color and opacity step.
-      if (pulses.length) {
-        const paths: (Path2D | undefined)[] = new Array(20);
-        const edge = (i: number, j: number) => {
-          const gj = pg[j];
-          if (gj < MESH_MIN || Number.isNaN(px[j])) return;
-          const step = Math.min(9, Math.round(Math.min(pg[i], gj) * MESH_ALPHA * 10));
-          if (step === 0) return;
-          const key = pc[i] * 10 + step;
-          const path = (paths[key] ??= new Path2D());
-          path.moveTo(px[i], py[i]);
-          path.lineTo(px[j], py[j]);
-        };
-        for (let i = 0; i < n; i++) {
-          if (pg[i] < MESH_MIN || Number.isNaN(px[i])) continue;
-          if (i % cols < cols - 1) edge(i, i + 1); // neighbour in the same row
-          if (i + cols < n) edge(i, i + cols); // neighbour in the next row
+      // Surface points, valleys tinted toward the accent.
+      const colors = [point, mix(point, accent, 0.45), mix(point, accent, 0.75)];
+      let from = 0;
+      for (let b = 0; b < 3; b++) {
+        ctx.fillStyle = css(colors[b]);
+        for (let k = from; k < bucketEnd[b]; k++) {
+          const i = order[k];
+          const p = project(xs[i], ys[i], zs[i]);
+          if (!p) continue;
+          const [sx, syy, zc] = p;
+          if (sx < -4 || sx > W + 4 || syy < -4 || syy > H + 4) continue;
+          const nearness = 1 - (zs[i] - Z_NEAR) / depth;
+          ctx.globalAlpha = maxAlpha * (0.35 + 0.65 * nearness) * (b === 0 ? 1 : 1.25);
+          const size = clamp(15 / zc, 1, 3.2);
+          ctx.fillRect(sx - size / 2, syy - size / 2, size, size);
         }
-        ctx.lineWidth = 1;
-        for (let key = 0; key < paths.length; key++) {
-          const path = paths[key];
-          if (!path) continue;
-          ctx.globalAlpha = (key % 10) / 10;
-          ctx.strokeStyle = css(key < 10 ? accent : warm);
-          ctx.stroke(path);
+        from = bucketEnd[b];
+      }
+
+      // Contour lines; the lower the loss, the stronger the line.
+      ctx.strokeStyle = css(accent);
+      ctx.lineWidth = 1;
+      for (let li = 0; li < CONTOURS.length; li++) {
+        const s = segs[li];
+        const y = HEIGHT * CONTOURS[li];
+        ctx.beginPath();
+        for (let k = 0; k < s.length; k += 4) {
+          const a = project(s[k], y, s[k + 1]);
+          const b = project(s[k + 2], y, s[k + 3]);
+          if (!a || !b) continue;
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+        }
+        ctx.globalAlpha = 0.1 + 0.32 * (1 - li / (CONTOURS.length - 1));
+        ctx.stroke();
+      }
+
+      // Trail: the path so far with a dot per optimizer step, older steps fainter.
+      ctx.fillStyle = css(warm);
+      ctx.strokeStyle = css(warm);
+      ctx.lineWidth = 1;
+      const steps = trail.length / 3;
+      let lastX = 0;
+      let lastY = 0;
+      let hasLast = false;
+      for (let k = 0; k < steps; k++) {
+        const p = project(trail[k * 3], trail[k * 3 + 1] + 0.04, trail[k * 3 + 2]);
+        if (!p) {
+          hasLast = false;
+          continue;
+        }
+        const fresh = (k + 1) / steps;
+        if (hasLast) {
+          ctx.globalAlpha = vis * 0.3 * fresh;
+          ctx.beginPath();
+          ctx.moveTo(lastX, lastY);
+          ctx.lineTo(p[0], p[1]);
+          ctx.stroke();
+        }
+        const r = clamp(9 / p[2], 0.9, 1.8);
+        ctx.globalAlpha = vis * (0.12 + 0.68 * fresh);
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+        ctx.fill();
+        lastX = p[0];
+        lastY = p[1];
+        hasLast = true;
+      }
+
+      // The ball, interpolated between optimizer steps.
+      const f = running && !still ? clamp((now - lastStep) / STEP_MS, 0, 1) : 1;
+      const rx = px + (bx - px) * f;
+      const rz = pz + (bz - pz) * f;
+      const L = loss(rx, rz);
+      const ball = project(rx, HEIGHT * L + 0.12, rz);
+      if (ball) {
+        const [sx, syy, zc] = ball;
+        const r = clamp(64 / zc, 4, 8);
+        if (hasLast) {
+          // Join the trail to the ball.
+          ctx.globalAlpha = vis * 0.3;
+          ctx.beginPath();
+          ctx.moveTo(lastX, lastY);
+          ctx.lineTo(sx, syy);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 0.22 * vis;
+        ctx.beginPath();
+        ctx.arc(sx, syy, r * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.95 * vis;
+        ctx.beginPath();
+        ctx.arc(sx, syy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.65 * vis;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(sx - r * 0.3, syy - r * 0.3, r * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+        // Settled: a ring marks the minimum.
+        if (!running) {
+          const age = still ? 0.35 : clamp((now - settledAt) / (HOLD_MS * 0.7), 0, 1);
+          ctx.strokeStyle = css(accent);
+          ctx.lineWidth = 1.5;
+          ctx.globalAlpha = 0.8 * (1 - age) * vis;
+          ctx.beginPath();
+          ctx.arc(sx, syy, r + 4 + age * 18, 0, Math.PI * 2);
+          ctx.stroke();
         }
       }
 
-      // Pass 3: the points themselves, lit ones on top of the mesh.
-      ctx.fillStyle = css(point);
-      for (let i = 0; i < n; i++) {
-        const sx = px[i];
-        if (Number.isNaN(sx)) continue;
-        const size = ps[i];
-        const glow = pg[i];
-        if (glow > 0.03) {
-          ctx.globalAlpha = Math.min(1, pa[i] + glow * 0.8);
-          ctx.fillStyle = css(pc[i] === 0 ? accent : warm);
-          ctx.beginPath();
-          ctx.arc(sx, py[i], (size / 2) * (1 + glow * 1.6), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = css(point);
-        } else {
-          ctx.globalAlpha = pa[i];
-          ctx.fillRect(sx - size / 2, py[i] - size / 2, size, size);
-        }
+      // Fade the top of the screen, which sits behind the hero text.
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-out";
+      const fade = ctx.createLinearGradient(0, 0, 0, H * 0.22);
+      fade.addColorStop(0, "rgba(0,0,0,0.85)");
+      fade.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, W, H * 0.22);
+      ctx.globalCompositeOperation = "source-over";
+
+      // Live readout, where the margins have room for it.
+      if (W >= HUD_MIN_WIDTH) {
+        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = css(point);
+        ctx.globalAlpha = Math.min(1, maxAlpha * 2.2);
+        ctx.fillText("gradient descent", 18, H - 52);
+        ctx.fillText(running ? `step ${step}` : `step ${step} · ${atGlobal ? "global" : "local"} minimum`, 18, H - 36);
+        ctx.fillText(`loss ${L.toFixed(3)}`, 18, H - 20);
       }
       ctx.globalAlpha = 1;
     };
@@ -280,11 +474,23 @@ export function BackgroundFx() {
       draw(now);
     };
 
+    // Reduced motion: run one descent to completion, then show it as a still.
+    const settleForStill = () => {
+      resetBall(0);
+      for (let k = 0; k < 600 && running; k++) advance(0);
+      settle(0);
+    };
+
     const run = () => {
       cancelAnimationFrame(raf);
       raf = 0;
-      if (motion.matches) draw(performance.now());
-      else raf = requestAnimationFrame(loop);
+      if (motion.matches) {
+        settleForStill();
+        draw(performance.now());
+      } else {
+        resetBall(performance.now());
+        raf = requestAnimationFrame(loop);
+      }
     };
 
     let resizeQueued = 0;
@@ -293,7 +499,7 @@ export function BackgroundFx() {
       resizeQueued = requestAnimationFrame(() => {
         resizeQueued = 0;
         layout();
-        if (motion.matches) draw(performance.now());
+        run(); // the landscape is rebuilt for the new size, so start a fresh descent
       });
     };
 

@@ -120,8 +120,8 @@ a {
 }
 
 /* ================= Page background =================
-   A rippling 3D point cloud drawn on a canvas by BackgroundFx.tsx, over a
-   soft static color wash. */
+   A loss landscape with gradient descent running live on it, drawn on a
+   canvas by BackgroundFx.tsx, over a soft static color wash. */
 .bg-fx {
   position: fixed;
   inset: 0;
