@@ -7,11 +7,12 @@ import { useEffect, useRef } from "react";
  *
  * The landscape is the site's point cloud seen in perspective: a lit mesh of
  * points with real relief, contour lines and the valleys tinted. A ball
- * descends with momentum, leaving a dotted trail; once it settles in a minimum
- * (sometimes the global one, sometimes a local one) a ring marks it and a new
- * ball starts elsewhere. A small readout shows the step, the loss and which
- * kind of minimum it found. The valleys sit toward the screen edges so, on
- * desktop, the descent plays out beside the content column.
+ * descends with momentum, leaving a dotted trail. Each run draws its own
+ * learning rate and momentum, so some runs settle in a minimum (the global one
+ * or a local one, marked with a ring) and others oscillate, crawl or fly off;
+ * then a new ball starts elsewhere. A small readout shows the settings, the
+ * step, the loss and the outcome. The valleys sit toward the screen edges so,
+ * on desktop, the descent plays out beside the content column.
  *
  * One canvas, ~40 fps, point count capped. Colors come from CSS tokens
  * (--fx-point, --fx-1, --fx-2). Reduced motion: one still frame of a finished
@@ -58,17 +59,50 @@ const MESH_LEVELS = 12; // mesh lines are batched by strength
 const COLUMN = 768; // width of the page's content column (max-w-3xl)
 const COLUMN_DIM = 0.45; // the terrain behind the column is this much fainter
 
-// Optimizer: gradient descent with momentum.
-const LR = 0.35;
-const MOMENTUM = 0.85;
-const MAX_STEP = 0.45;
+// Optimizer: gradient descent with momentum. Every run draws its own learning
+// rate and momentum, like a small random search: mostly sensible settings, but
+// sometimes momentum is too high (the ball oscillates or flies off), the
+// learning rate too small (it crawls) or too large. Weights were tuned offline
+// so roughly two runs in three find a minimum.
+const REGIMES: [weight: number, lr: [number, number], momentum: [number, number]][] = [
+  [0.6, [0.12, 0.9], [0.5, 0.92]], // sensible
+  [0.25, [0.25, 1.2], [0.95, 0.985]], // momentum too high
+  [0.07, [0.008, 0.025], [0, 0.5]], // learning rate too small
+  [0.08, [1.2, 3], [0.9, 0.95]], // learning rate too large
+];
+const STILL_HYPER: [number, number] = [0.35, 0.85]; // the reduced-motion still frame
+const MAX_STEP = 1.2; // update clipping, keeps even wild runs readable (scaled down on tall screens)
+const WIDE = 1.49; // aspect ratio the clipping was tuned at (1280 x 860)
+const MAX_STEPS = 140; // iteration budget
 const STEP_MS = 60;
 const HOLD_MS = 2600; // pause on a minimum before the next run
+const FAIL_HOLD_MS = 1800; // ... and after a failed run
 const FADE_MS = 450; // a finished run fades out, the next one fades in
 const GLOBAL_TOL = 0.05; // loss gap that still counts as the global minimum
 const TRAIL_MAX = 160;
 const FRAME_MS = 1000 / 40;
-const HUD_MIN_WIDTH = 1120; // only where the margins have room for it
+const HUD_MIN_WIDTH = 1160; // only where the margins have room for it
+
+type Outcome = "running" | "global" | "local" | "plateau" | "diverged" | "budget";
+const OUTCOME_TEXT: Record<Outcome, string> = {
+  running: "",
+  global: "global minimum",
+  local: "local minimum",
+  plateau: "stalled on a plateau",
+  diverged: "diverged",
+  budget: "did not converge",
+};
+
+const sampleHyper = (): [number, number] => {
+  let r = Math.random();
+  let k = 0;
+  while (k < REGIMES.length - 1 && r > REGIMES[k][0]) {
+    r -= REGIMES[k][0];
+    k++;
+  }
+  const [, [l0, l1], [m0, m1]] = REGIMES[k];
+  return [l0 * Math.pow(l1 / l0, Math.random()), m0 + Math.random() * (m1 - m0)];
+};
 
 const readRgb = (style: CSSStyleDeclaration, name: string, fallback: RGB): RGB => {
   const v = style.getPropertyValue(name).split(",").map((n) => parseFloat(n));
@@ -133,13 +167,15 @@ export function BackgroundFx() {
     let vx = 0;
     let vz = 0;
     let step = 0;
-    let running = true;
+    let lr = STILL_HYPER[0];
+    let beta = STILL_HYPER[1];
+    let outcome: Outcome = "running";
     let lastStep = start;
     let bornAt = start;
     let holdUntil = 0;
     let settledAt = 0;
     let globalMin = 0;
-    let atGlobal = false;
+    let stepClip = MAX_STEP;
     let trail: number[] = []; // positions the ball has left: x, height, z, ...
 
     let raf = 0;
@@ -193,7 +229,8 @@ export function BackgroundFx() {
       darkInk = point[0] * 0.299 + point[1] * 0.587 + point[2] * 0.114 < 128;
     };
 
-    const resetBall = (now: number) => {
+    const resetBall = (now: number, hyper: [number, number] = sampleHyper()) => {
+      [lr, beta] = hyper;
       // Start high up, toward one side, so the run is visible beside the content.
       // The side is picked first so both are equally likely.
       const side = Math.random() < 0.5 ? -1 : 1;
@@ -209,28 +246,37 @@ export function BackgroundFx() {
       }
       vx = vz = 0;
       step = 0;
-      running = true;
+      outcome = "running";
       lastStep = now;
       bornAt = now;
       trail = [];
     };
 
-    const settle = (now: number) => {
-      running = false;
+    const finish = (now: number, result: Outcome) => {
+      outcome = result;
       settledAt = now;
-      holdUntil = now + HOLD_MS;
-      atGlobal = loss(bx, bz) - globalMin < GLOBAL_TOL;
+      holdUntil = now + (result === "global" || result === "local" ? HOLD_MS : FAIL_HOLD_MS);
+    };
+
+    // Where the gradient vanished: a minimum, or only a flat spot?
+    const isMinimum = (x: number, z: number) => {
+      const L = loss(x, z);
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        if (loss(x + 0.25 * Math.cos(a), z + 0.25 * Math.sin(a)) < L - 1e-5) return false;
+      }
+      return true;
     };
 
     // One optimizer step: v <- momentum * v - lr * grad;  p <- p + v.
     const advance = (now: number) => {
       const [gx, gz] = grad(bx, bz);
-      vx = MOMENTUM * vx - LR * gx;
-      vz = MOMENTUM * vz - LR * gz;
+      vx = beta * vx - lr * gx;
+      vz = beta * vz - lr * gz;
       const speed = Math.hypot(vx, vz);
-      if (speed > MAX_STEP) {
-        vx = (vx / speed) * MAX_STEP;
-        vz = (vz / speed) * MAX_STEP;
+      if (speed > stepClip) {
+        vx = (vx / speed) * stepClip;
+        vz = (vz / speed) * stepClip;
       }
       trail.push(bx, surfaceY(loss(bx, bz)), bz);
       if (trail.length > TRAIL_MAX * 3) trail.splice(0, 3);
@@ -240,10 +286,13 @@ export function BackgroundFx() {
       bz += vz;
       step++;
       if (bz < Z_NEAR + 0.2 || bz > Z_FAR - 0.3 || Math.abs(bx / halfVis(bz)) > 1.1) {
-        resetBall(now); // rolled out of view
-        return;
+        finish(now, "diverged"); // flew off the landscape
+      } else if (Math.hypot(gx, gz) < 0.012 && Math.hypot(vx, vz) < 0.004) {
+        const L = loss(bx, bz);
+        finish(now, L - globalMin < GLOBAL_TOL ? "global" : isMinimum(bx, bz) ? "local" : "plateau");
+      } else if (step >= MAX_STEPS) {
+        finish(now, "budget");
       }
-      if (Math.hypot(gx, gz) < 0.012 && Math.hypot(vx, vz) < 0.004) settle(now);
     };
 
     const marching = (level: number, vals: Float32Array, nx: number, nz: number, x0: number, cell: number) => {
@@ -283,6 +332,9 @@ export function BackgroundFx() {
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       F = H / 2 / Math.tan(HALF_FOV_Y);
+      // The visible slice of the landscape narrows with the aspect ratio, so on
+      // tall screens the steps are clipped shorter to keep runs on screen.
+      stepClip = MAX_STEP * clamp(W / H / WIDE, 0.35, 1);
 
       // On narrow screens (no side margins) pull the landscape in so the minima stay in view.
       const spread = clamp(0.75 + ((W - 700) / 400) * 0.25, 0.75, 1);
@@ -354,7 +406,7 @@ export function BackgroundFx() {
       sy = Math.sin(yaw);
 
       if (!still) {
-        if (running) {
+        if (outcome === "running") {
           // Fixed step rate whatever the display's refresh rate; no burst after a pause.
           if (now - lastStep > STEP_MS * 4) lastStep = now - STEP_MS;
           if (now - lastStep >= STEP_MS) {
@@ -365,6 +417,8 @@ export function BackgroundFx() {
           resetBall(now);
         }
       }
+      const running = outcome === "running";
+      const found = outcome === "global" || outcome === "local";
       // A finished run fades out and the next one fades in.
       const vis = still
         ? 1
@@ -521,21 +575,24 @@ export function BackgroundFx() {
           ctx.lineTo(sx, syy);
           ctx.stroke();
         }
-        ctx.globalAlpha = 0.22 * vis;
+        // A failed run leaves a dimmed, grey ball.
+        const failed = !running && !found;
+        ctx.fillStyle = css(failed ? mix(warm, point, 0.65) : warm);
+        ctx.globalAlpha = (failed ? 0.12 : 0.22) * vis;
         ctx.beginPath();
         ctx.arc(sx, syy, r * 2.6, 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalAlpha = 0.95 * vis;
+        ctx.globalAlpha = (failed ? 0.6 : 0.95) * vis;
         ctx.beginPath();
         ctx.arc(sx, syy, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalAlpha = 0.65 * vis;
+        ctx.globalAlpha = (failed ? 0.35 : 0.65) * vis;
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.arc(sx - r * 0.3, syy - r * 0.3, r * 0.32, 0, Math.PI * 2);
         ctx.fill();
-        // Settled: a ring marks the minimum.
-        if (!running) {
+        // Found a minimum: a ring marks it.
+        if (found) {
           const age = still ? 0.35 : clamp((now - settledAt) / (HOLD_MS * 0.7), 0, 1);
           ctx.strokeStyle = css(accent);
           ctx.lineWidth = 1.5;
@@ -562,8 +619,9 @@ export function BackgroundFx() {
         ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.fillStyle = css(point);
         ctx.globalAlpha = Math.min(1, maxAlpha * 2.2);
-        ctx.fillText("gradient descent", 18, H - 52);
-        ctx.fillText(running ? `step ${step}` : `step ${step} · ${atGlobal ? "global" : "local"} minimum`, 18, H - 36);
+        ctx.fillText("gradient descent", 18, H - 68);
+        ctx.fillText(`lr ${lr.toFixed(lr < 0.1 ? 3 : 2)} · momentum ${beta.toFixed(2)}`, 18, H - 52);
+        ctx.fillText(running ? `step ${step}` : `step ${step} · ${OUTCOME_TEXT[outcome]}`, 18, H - 36);
         ctx.fillText(`loss ${L.toFixed(3)}`, 18, H - 20);
       }
       ctx.globalAlpha = 1;
@@ -576,11 +634,13 @@ export function BackgroundFx() {
       draw(now);
     };
 
-    // Reduced motion: run one descent to completion, then show it as a still.
+    // Reduced motion: show one finished, successful descent as a still.
     const settleForStill = () => {
-      resetBall(0);
-      for (let k = 0; k < 600 && running; k++) advance(0);
-      settle(0);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        resetBall(0, STILL_HYPER);
+        while (outcome === "running") advance(0);
+        if (outcome === "global" || outcome === "local") break;
+      }
     };
 
     const run = () => {
