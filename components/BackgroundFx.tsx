@@ -5,13 +5,13 @@ import { useEffect, useRef } from "react";
 /**
  * Decorative background: gradient descent running live on a loss landscape.
  *
- * The landscape is the site's point cloud seen in perspective, with contour
- * lines and the valleys tinted. A ball descends with momentum, leaving a
- * dotted trail; once it settles in a minimum (sometimes the global one,
- * sometimes a local one) a ring marks it and a new ball starts elsewhere. A
- * small readout shows the step, the loss and which kind of minimum it found.
- * The valleys sit toward the screen edges so, on desktop, the descent plays
- * out beside the content column.
+ * The landscape is the site's point cloud seen in perspective: a lit mesh of
+ * points with real relief, contour lines and the valleys tinted. A ball
+ * descends with momentum, leaving a dotted trail; once it settles in a minimum
+ * (sometimes the global one, sometimes a local one) a ring marks it and a new
+ * ball starts elsewhere. A small readout shows the step, the loss and which
+ * kind of minimum it found. The valleys sit toward the screen edges so, on
+ * desktop, the descent plays out beside the content column.
  *
  * One canvas, ~40 fps, point count capped. Colors come from CSS tokens
  * (--fx-point, --fx-1, --fx-2). Reduced motion: one still frame of a finished
@@ -21,14 +21,13 @@ import { useEffect, useRef } from "react";
 type RGB = [number, number, number];
 type Feature = { x: number; z: number; a: number; s: number };
 
-const CAM_H = 6; // camera height above the surface (world units)
+const CAM_H = 6; // camera height above the ground plane (world units)
 const PITCH = (52 * Math.PI) / 180; // camera looks this far below the horizon
 const HALF_FOV_Y = (26 * Math.PI) / 180;
 const Z_NEAR = 1; // ground distance at the bottom edge of the screen
 const Z_FAR = 13; // ... and at the top edge
 const MIN_SPACING = 0.42;
 const MAX_POINTS = 2800;
-const HEIGHT = 1.15; // world height per unit of loss
 const SWAY = 0.07; // slow camera yaw, radians
 const SWAY_PERIOD = 60; // seconds
 const SCROLL_YAW = 0.1; // extra yaw across a full page scroll
@@ -36,8 +35,8 @@ const SCROLL_YAW = 0.1; // extra yaw across a full page scroll
 // Landscape in screen-relative terms: u runs -1..1 across the view at depth z
 // (depth 4.7 is the middle of the screen). Negative a = valley, positive = hill.
 const FEATURES: [u: number, z: number, a: number][] = [
-  [-0.72, 4.6, -0.95], // deepest valley, left margin
-  [0.72, 6.4, -0.6], // local minimum, right margin
+  [-0.86, 4.6, -0.95], // deepest valley, left margin
+  [0.74, 6.4, -0.6], // local minimum, right margin
   [0.1, 2.6, -0.45], // local minimum, behind the content
   [0.05, 6.8, 0.45], // hills
   [-0.85, 7.5, 0.4],
@@ -46,6 +45,18 @@ const FEATURES: [u: number, z: number, a: number][] = [
 const BASE_LOSS = 1;
 const BOWL = 0.25; // gentle rise toward the screen edges
 const CONTOURS = [0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.35];
+
+// Relief and lighting. Heights are exaggerated so the terrain reads as 3D; the
+// optimizer only ever sees the loss itself.
+const PLATEAU_Y = 1.15; // world height where loss = BASE_LOSS
+const RELIEF = 3.6; // world height per unit of loss
+const LIGHT: [number, number] = [-0.78, -0.62]; // toward the light along the ground: left, toward the viewer
+const SHADE_GAIN = 1.4; // slope steepness -> shade
+const SHADE = 0.85; // how much shade changes the strength of points and lines
+const MESH = 0.55; // mesh lines relative to the points
+const MESH_LEVELS = 12; // mesh lines are batched by strength
+const COLUMN = 768; // width of the page's content column (max-w-3xl)
+const COLUMN_DIM = 0.45; // the terrain behind the column is this much fainter
 
 // Optimizer: gradient descent with momentum.
 const LR = 0.35;
@@ -70,6 +81,7 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [
   Math.round(a[2] + (b[2] - a[2]) * t),
 ];
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const surfaceY = (L: number) => PLATEAU_Y + RELIEF * (L - BASE_LOSS);
 
 export function BackgroundFx() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -91,12 +103,19 @@ export function BackgroundFx() {
     let F = 1; // focal length in px
     let feats: Feature[] = [];
 
-    // Surface points (static in world space) and their tint bucket.
+    // Surface grid (static in world space): position, slope shade, tint bucket.
+    let cols = 0;
+    let rows = 0;
     let xs = new Float32Array(0);
     let zs = new Float32Array(0);
     let ys = new Float32Array(0);
+    let shade = new Float32Array(0); // -1 turned away from the light .. 1 facing it
     let order = new Uint32Array(0); // indices grouped by tint bucket
     const bucketEnd = [0, 0, 0];
+    // The grid projected to the screen, refreshed every frame (psz 0 = behind the camera).
+    let psx = new Float32Array(0);
+    let psy = new Float32Array(0);
+    let psz = new Float32Array(0);
     // Contour segments per level: x0, z0, x1, z1, ...
     let segs: Float32Array[] = [];
 
@@ -104,6 +123,7 @@ export function BackgroundFx() {
     let accent: RGB = [16, 150, 120];
     let warm: RGB = [227, 162, 26];
     let maxAlpha = 0.3;
+    let darkInk = true; // dark points on a light page
 
     // Ball state.
     let bx = 0;
@@ -143,17 +163,24 @@ export function BackgroundFx() {
       return [(loss(x + h, z) - loss(x - h, z)) / (2 * h), (loss(x, z + h) - loss(x, z - h)) / (2 * h)];
     };
 
-    // Camera: yaw (slow sway + scroll), then pitch down; returns screen x, y, depth.
+    // Camera: yaw (slow sway + scroll), then pitch down. proj() leaves the
+    // screen position in qx, qy and the depth in qz; false if behind the camera.
     let cy = 1;
     let sy = 0;
-    const project = (x: number, y: number, z: number): [number, number, number] | null => {
+    let qx = 0;
+    let qy = 0;
+    let qz = 0;
+    const proj = (x: number, y: number, z: number) => {
       const yr = y - CAM_H;
       const xr = x * cy - z * sy;
       const zz = x * sy + z * cy;
       const yc = yr * cp + zz * sp;
       const zc = -yr * sp + zz * cp;
-      if (zc < 0.5) return null;
-      return [W / 2 + (xr * F) / zc, H / 2 - (yc * F) / zc, zc];
+      if (zc < 0.5) return false;
+      qx = W / 2 + (xr * F) / zc;
+      qy = H / 2 - (yc * F) / zc;
+      qz = zc;
+      return true;
     };
 
     const readTheme = () => {
@@ -163,12 +190,15 @@ export function BackgroundFx() {
       warm = readRgb(s, "--fx-2", warm);
       const a = parseFloat(s.getPropertyValue("--fx-point-max"));
       if (Number.isFinite(a)) maxAlpha = a;
+      darkInk = point[0] * 0.299 + point[1] * 0.587 + point[2] * 0.114 < 128;
     };
 
     const resetBall = (now: number) => {
+      // Start high up, toward one side, so the run is visible beside the content.
+      // The side is picked first so both are equally likely.
+      const side = Math.random() < 0.5 ? -1 : 1;
       for (let tries = 0; tries < 60; tries++) {
-        // Start high up, toward the sides, so the run is visible beside the content.
-        const u = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.6);
+        const u = side * (0.35 + Math.random() * 0.6);
         const z = 2.5 + Math.random() * 5;
         const x = u * halfVis(z);
         if (loss(x, z) > 0.9 || tries === 59) {
@@ -202,7 +232,7 @@ export function BackgroundFx() {
         vx = (vx / speed) * MAX_STEP;
         vz = (vz / speed) * MAX_STEP;
       }
-      trail.push(bx, HEIGHT * loss(bx, bz), bz);
+      trail.push(bx, surfaceY(loss(bx, bz)), bz);
       if (trail.length > TRAIL_MAX * 3) trail.splice(0, 3);
       px = bx;
       pz = bz;
@@ -254,21 +284,27 @@ export function BackgroundFx() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       F = H / 2 / Math.tan(HALF_FOV_Y);
 
+      // On narrow screens (no side margins) pull the landscape in so the minima stay in view.
+      const spread = clamp(0.75 + ((W - 700) / 400) * 0.25, 0.75, 1);
       feats = FEATURES.map(([u, z, a]) => {
         const hv = halfVis(z);
-        return { x: u * hv, z, a, s: clamp(0.35 * hv, 1.2, 3.5) };
+        return { x: u * spread * hv, z, a, s: clamp(0.35 * hv, 1.2, 3.5) };
       });
 
-      // Surface points.
+      // Surface grid: row r, column c is index r * cols + c.
       const halfW = ((Z_FAR * (W / 2)) / F) * 1.15 + 2;
       const area = 2 * halfW * (Z_FAR - Z_NEAR);
       const spacing = Math.max(MIN_SPACING, Math.sqrt(area / MAX_POINTS));
-      const cols = Math.ceil((2 * halfW) / spacing);
-      const rows = Math.ceil((Z_FAR - Z_NEAR) / spacing);
+      cols = Math.ceil((2 * halfW) / spacing);
+      rows = Math.ceil((Z_FAR - Z_NEAR) / spacing);
       const n = cols * rows;
       xs = new Float32Array(n);
       zs = new Float32Array(n);
       ys = new Float32Array(n);
+      shade = new Float32Array(n);
+      psx = new Float32Array(n);
+      psy = new Float32Array(n);
+      psz = new Float32Array(n);
       const bucket = new Uint8Array(n);
       let i = 0;
       for (let r = 0; r < rows; r++) {
@@ -276,9 +312,12 @@ export function BackgroundFx() {
           const x = -halfW + c * spacing;
           const z = Z_NEAR + r * spacing;
           const L = loss(x, z);
+          const [gx, gz] = grad(x, z);
           xs[i] = x;
           zs[i] = z;
-          ys[i] = HEIGHT * L;
+          ys[i] = surfaceY(L);
+          // Slopes that fall toward the light face it.
+          shade[i] = clamp(-SHADE_GAIN * RELIEF * (gx * LIGHT[0] + gz * LIGHT[1]), -1, 1);
           bucket[i] = L < 0.5 ? 2 : L < 0.75 ? 1 : 0; // tint the valleys
           i++;
         }
@@ -333,55 +372,117 @@ export function BackgroundFx() {
 
       ctx.clearRect(0, 0, W, H);
       const depth = Z_FAR - Z_NEAR;
+      // Lit slopes get more light on a dark page and less ink on a light one.
+      const lit = darkInk ? -SHADE : SHADE;
 
-      // Surface points, valleys tinted toward the accent.
+      const n = xs.length;
+      for (let i = 0; i < n; i++) {
+        if (proj(xs[i], ys[i], zs[i])) {
+          psx[i] = qx;
+          psy[i] = qy;
+          psz[i] = qz;
+        } else {
+          psz[i] = 0;
+        }
+      }
+
+      // Mesh through the points, batched into a few strengths.
+      const meshMax = maxAlpha * MESH * (1 + SHADE);
+      const paths: Path2D[] = [];
+      for (let l = 0; l < MESH_LEVELS; l++) paths.push(new Path2D());
+      const edge = (i: number, j: number) => {
+        if (!psz[i] || !psz[j]) return;
+        const x0 = psx[i];
+        const y0 = psy[i];
+        const x1 = psx[j];
+        const y1 = psy[j];
+        if ((x0 < 0 && x1 < 0) || (x0 > W && x1 > W) || (y0 < 0 && y1 < 0) || (y0 > H && y1 > H)) return;
+        const near = 1 - ((zs[i] + zs[j]) / 2 - Z_NEAR) / depth;
+        const s = maxAlpha * MESH * (0.3 + 0.7 * near) * (1 + (lit * (shade[i] + shade[j])) / 2);
+        const l = Math.round(clamp(s / meshMax, 0, 1) * (MESH_LEVELS - 1));
+        paths[l].moveTo(x0, y0);
+        paths[l].lineTo(x1, y1);
+      };
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i = r * cols + c;
+          if (c + 1 < cols) edge(i, i + 1);
+          if (r + 1 < rows) edge(i, i + cols);
+        }
+      }
+      ctx.strokeStyle = css(point);
+      ctx.lineWidth = 1;
+      for (let l = 1; l < MESH_LEVELS; l++) {
+        ctx.globalAlpha = (l / (MESH_LEVELS - 1)) * meshMax;
+        ctx.stroke(paths[l]);
+      }
+
+      // Points, lit by slope, valleys tinted toward the accent.
       const colors = [point, mix(point, accent, 0.45), mix(point, accent, 0.75)];
       let from = 0;
       for (let b = 0; b < 3; b++) {
         ctx.fillStyle = css(colors[b]);
         for (let k = from; k < bucketEnd[b]; k++) {
           const i = order[k];
-          const p = project(xs[i], ys[i], zs[i]);
-          if (!p) continue;
-          const [sx, syy, zc] = p;
+          const zc = psz[i];
+          if (!zc) continue;
+          const sx = psx[i];
+          const syy = psy[i];
           if (sx < -4 || sx > W + 4 || syy < -4 || syy > H + 4) continue;
           const nearness = 1 - (zs[i] - Z_NEAR) / depth;
-          ctx.globalAlpha = maxAlpha * (0.35 + 0.65 * nearness) * (b === 0 ? 1 : 1.25);
+          ctx.globalAlpha = Math.min(1, maxAlpha * (0.35 + 0.65 * nearness) * (b === 0 ? 1 : 1.25) * (1 + lit * shade[i]));
           const size = clamp(15 / zc, 1, 3.2);
           ctx.fillRect(sx - size / 2, syy - size / 2, size, size);
         }
         from = bucketEnd[b];
       }
 
-      // Contour lines; the lower the loss, the stronger the line.
+      // Contour lines at their height on the surface; the lower the loss, the stronger.
       ctx.strokeStyle = css(accent);
-      ctx.lineWidth = 1;
       for (let li = 0; li < CONTOURS.length; li++) {
         const s = segs[li];
-        const y = HEIGHT * CONTOURS[li];
+        const y = surfaceY(CONTOURS[li]);
         ctx.beginPath();
         for (let k = 0; k < s.length; k += 4) {
-          const a = project(s[k], y, s[k + 1]);
-          const b = project(s[k + 2], y, s[k + 3]);
-          if (!a || !b) continue;
-          ctx.moveTo(a[0], a[1]);
-          ctx.lineTo(b[0], b[1]);
+          if (!proj(s[k], y, s[k + 1])) continue;
+          const ax = qx;
+          const ay = qy;
+          if (!proj(s[k + 2], y, s[k + 3])) continue;
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(qx, qy);
         }
         ctx.globalAlpha = 0.1 + 0.32 * (1 - li / (CONTOURS.length - 1));
         ctx.stroke();
       }
 
+      // Calm the terrain behind the content column so text stays crisp; the
+      // margins, where the runs mostly play out, keep full strength.
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-out";
+      const edge0 = (W - COLUMN) / 2 - 60;
+      if (edge0 <= 0) {
+        ctx.fillStyle = `rgba(0,0,0,${COLUMN_DIM})`;
+      } else {
+        const band = ctx.createLinearGradient(0, 0, W, 0);
+        const at = (x: number) => clamp(x / W, 0, 1);
+        band.addColorStop(at(edge0), "rgba(0,0,0,0)");
+        band.addColorStop(at(edge0 + 140), `rgba(0,0,0,${COLUMN_DIM})`);
+        band.addColorStop(at(W - edge0 - 140), `rgba(0,0,0,${COLUMN_DIM})`);
+        band.addColorStop(at(W - edge0), "rgba(0,0,0,0)");
+        ctx.fillStyle = band;
+      }
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "source-over";
+
       // Trail: the path so far with a dot per optimizer step, older steps fainter.
       ctx.fillStyle = css(warm);
       ctx.strokeStyle = css(warm);
-      ctx.lineWidth = 1;
       const steps = trail.length / 3;
       let lastX = 0;
       let lastY = 0;
       let hasLast = false;
       for (let k = 0; k < steps; k++) {
-        const p = project(trail[k * 3], trail[k * 3 + 1] + 0.04, trail[k * 3 + 2]);
-        if (!p) {
+        if (!proj(trail[k * 3], trail[k * 3 + 1] + 0.04, trail[k * 3 + 2])) {
           hasLast = false;
           continue;
         }
@@ -390,16 +491,16 @@ export function BackgroundFx() {
           ctx.globalAlpha = vis * 0.3 * fresh;
           ctx.beginPath();
           ctx.moveTo(lastX, lastY);
-          ctx.lineTo(p[0], p[1]);
+          ctx.lineTo(qx, qy);
           ctx.stroke();
         }
-        const r = clamp(9 / p[2], 0.9, 1.8);
+        const r = clamp(9 / qz, 0.9, 1.8);
         ctx.globalAlpha = vis * (0.12 + 0.68 * fresh);
         ctx.beginPath();
-        ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+        ctx.arc(qx, qy, r, 0, Math.PI * 2);
         ctx.fill();
-        lastX = p[0];
-        lastY = p[1];
+        lastX = qx;
+        lastY = qy;
         hasLast = true;
       }
 
@@ -408,10 +509,10 @@ export function BackgroundFx() {
       const rx = px + (bx - px) * f;
       const rz = pz + (bz - pz) * f;
       const L = loss(rx, rz);
-      const ball = project(rx, HEIGHT * L + 0.12, rz);
-      if (ball) {
-        const [sx, syy, zc] = ball;
-        const r = clamp(64 / zc, 4, 8);
+      if (proj(rx, surfaceY(L) + 0.12, rz)) {
+        const sx = qx;
+        const syy = qy;
+        const r = clamp(64 / qz, 4, 8);
         if (hasLast) {
           // Join the trail to the ball.
           ctx.globalAlpha = vis * 0.3;
@@ -442,6 +543,7 @@ export function BackgroundFx() {
           ctx.beginPath();
           ctx.arc(sx, syy, r + 4 + age * 18, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.lineWidth = 1;
         }
       }
 
