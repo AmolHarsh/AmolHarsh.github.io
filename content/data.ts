@@ -2,7 +2,7 @@ export const profile = {
   name: "Amol Harsh",
   tagline: "M.Sc. Computer Vision @ MBZUAI",
   blurb:
-    "I am a Computer Vision M.Sc. student at MBZUAI, advised by Prof. Fahad Shahbaz Khan. My research is on 3D scene understanding and multimodal models, with applied work in healthcare imaging and robotics. I have held research positions at Microsoft Research India, UC San Diego (MOSAIC Lab), and SUTD (MARVL Lab).",
+    "I am a Computer Vision M.Sc. student at MBZUAI, advised by Prof. Fahad Shahbaz Khan. My research is on 3D scene understanding and multimodal models, with applied work in healthcare imaging and robotics. I have held research positions at Microsoft Research India, UC San Diego (MOSAIC Lab), and the Singapore University of Technology and Design (MARVL Lab).",
   badge: "Ground3D-LMM accepted at ECCV 2026",
   badgeHref: "https://amolharsh.github.io/ground3d-lmm/",
   location: "Abu Dhabi, UAE",
@@ -132,7 +132,7 @@ export const projects = [
     featured: false,
     title: "SimMobility for Autonomous Rover Training",
     advisor: "Prof. Malika Meghjani",
-    affiliation: "MARVL Lab, SUTD",
+    affiliation: "MARVL Lab, Singapore University of Technology and Design",
     period: "Jul 2023 – Aug 2023",
     status: "Research internship",
     role: "Pipeline developer",
