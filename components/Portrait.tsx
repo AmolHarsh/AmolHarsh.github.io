@@ -176,7 +176,9 @@ export function Portrait({ src, clips, alt }: { src: string; clips: string[]; al
     const onSeen = () => {
       if (view === "wait" && !document.hidden) begin(PATIENCE);
     };
-    const patience = PATIENCE - performance.now(); // counted from navigation, so a slow start shows the photo
+    // Counted from when the page first showed, so a slow first visit still gets its walk.
+    const shown = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? performance.now();
+    const patience = PATIENCE - (performance.now() - shown);
     if (motion.matches || saveData || window.scrollY >= 80) {
       show("photo");
     } else if (document.hidden) {
