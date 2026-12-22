@@ -6,10 +6,10 @@ export function Talks() {
   return (
     <Section id="talks" title="Talks & Presentations" kicker="Conference presentations">
       <ol className="space-y-4 sm:space-y-5">
-        {talks.map((t, i) => (
-          <Reveal as="li" key={t.title + t.date} delay={i * 70}>
+        {talks.map((t) => (
+          <Reveal as="li" key={t.title + t.date}>
             <article className="card group flex gap-3 sm:gap-4 p-4 sm:p-6">
-              {/* Decorative; hidden on phones so the long date chip has the full card width. */}
+              {/* Decorative; hidden on phones so the text has the full card width. */}
               <span
                 aria-hidden="true"
                 className="hidden sm:inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent"
@@ -28,15 +28,15 @@ export function Talks() {
                 </svg>
               </span>
               <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+                <div className="flex flex-col sm:flex-row sm:justify-between gap-x-6 gap-y-1">
                   <h3 className="font-medium leading-snug text-ink transition-colors duration-300 group-hover:text-accent">
                     {t.title}
                   </h3>
-                  <span className="chip font-mono shrink-0">{t.date}</span>
+                  <span className="date sm:pt-0.5">{t.date}</span>
                 </div>
                 <p className="mt-1.5 text-sm text-muted">
                   <span className="text-accent">{t.kind}</span>
-                  <span className="mx-2 text-line">·</span>
+                  <span className="sep">·</span>
                   {t.venue}
                 </p>
                 <p className="mt-1 text-sm text-faint">{t.location}</p>

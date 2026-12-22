@@ -4,21 +4,21 @@ import { LinkGlyph } from "./Icons";
 
 type Project = (typeof projects)[number];
 
-export function ProjectItem({ p, delay = 0 }: { p: Project; delay?: number }) {
+export function ProjectItem({ p }: { p: Project }) {
   return (
-    <Reveal as="li" delay={delay}>
+    <Reveal as="li">
       <article className={`card group p-5 sm:p-6 ${p.featured ? "card-accent" : ""}`}>
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+        <div className="flex flex-col sm:flex-row sm:justify-between gap-x-6 gap-y-1">
           <h3 className="text-base sm:text-lg font-medium leading-snug text-ink transition-colors duration-300 group-hover:text-accent">
             {p.title}
           </h3>
-          <span className="chip font-mono shrink-0">{p.period}</span>
+          <span className="date sm:pt-1">{p.period}</span>
         </div>
         <div className="mt-1.5 text-sm text-faint">
           <span className="text-muted">{p.role}</span>
-          <span className="mx-2 text-line">·</span>
+          <span className="sep">·</span>
           {p.advisor}, {p.affiliation}
-          <span className="mx-2 text-line">·</span>
+          <span className="sep">·</span>
           <span className="text-accent">{p.status}</span>
         </div>
         <ul className="mt-3 space-y-2 text-muted leading-relaxed text-[0.95rem]">
@@ -43,7 +43,7 @@ export function ProjectItem({ p, delay = 0 }: { p: Project; delay?: number }) {
           {p.tags.map((t) => (
             <span
               key={t}
-              className="rounded-md bg-accent/[0.07] px-2 py-0.5 font-mono text-[0.7rem] text-accent/90"
+              className="rounded-md bg-accent/[0.07] px-2 py-0.5 font-mono text-[0.7rem] text-accent"
             >
               {t}
             </span>

@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { profile } from "@/content/data";
 import { BackgroundFx } from "@/components/BackgroundFx";
 import { Spotlight } from "@/components/Spotlight";
+import { THEME_COLOR, themeScript } from "@/components/theme";
 
 export const metadata: Metadata = {
   title: `${profile.name} — ${profile.tagline}`,
@@ -16,18 +17,22 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-// Applies the stored theme before first paint so there is no flash.
-// The "js" class lets CSS hide scroll-reveal content only when the script that
-// reveals it can run — without JS, everything simply renders visible.
-const noFlash = `document.documentElement.classList.add("js");try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+// Dark is the default theme, so the browser's own UI starts dark too.
+export const viewport: Viewport = {
+  themeColor: THEME_COLOR.dark,
+  colorScheme: "dark light",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: noFlash }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen antialiased">
+        <a href="#content" className="skip-link">
+          Skip to content
+        </a>
         <BackgroundFx />
         <Spotlight />
         {children}

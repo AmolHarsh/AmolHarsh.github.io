@@ -11,8 +11,8 @@ export function Research() {
   return (
     <Section id="projects" title="Projects" kicker="Selected research">
       <ol className="space-y-4 sm:space-y-5">
-        {featured.map((p, i) => (
-          <ProjectItem key={p.slug} p={p} delay={i * 70} />
+        {featured.map((p) => (
+          <ProjectItem key={p.slug} p={p} />
         ))}
       </ol>
 

@@ -15,17 +15,20 @@ export default function Home() {
     <>
       <ScrollProgress />
       <Nav />
-      <main className="mx-auto max-w-3xl px-4 sm:px-6">
-        <Hero />
-        <News />
-        <Experience />
-        <Publications />
-        <Talks />
-        <Research />
-        <Education />
-        <Footer />
-      </main>
-      <BackToTop />
+      {/* Clipped sideways: the portrait's points may fly past the edge of the screen. */}
+      <div className="overflow-x-clip">
+        <main id="content" className="mx-auto max-w-3xl px-4 sm:px-6">
+          <Hero />
+          <News />
+          <Experience />
+          <Publications />
+          <Talks />
+          <Research />
+          <Education />
+        </main>
+        <BackToTop />
+      </div>
+      <Footer />
     </>
   );
 }

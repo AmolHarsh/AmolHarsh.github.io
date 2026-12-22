@@ -17,36 +17,37 @@ export default function ProjectsPage() {
     <>
       <ScrollProgress />
       <Nav />
-      <main className="mx-auto max-w-3xl px-4 sm:px-6">
-        <div className="pt-12 sm:pt-20 pb-8 sm:pb-10">
-          <Link href="/" className="pill group rise">
-            <span aria-hidden="true" className="transition-transform duration-300 group-hover:-translate-x-1">
-              ←
-            </span>
-            Back
-          </Link>
-          <div className="text-xs uppercase tracking-[0.2em] text-accent mt-8 mb-2 rise" style={{ animationDelay: "60ms" }}>
-            All research projects
+      <div className="overflow-x-clip">
+        <main id="content" className="mx-auto max-w-3xl px-4 sm:px-6">
+          <div className="pt-12 sm:pt-20 pb-8 sm:pb-10">
+            <Link href="/#projects" className="pill group rise">
+              <span aria-hidden="true" className="transition-transform duration-300 group-hover:-translate-x-1">
+                ←
+              </span>
+              Back
+            </Link>
+            <div className="text-xs uppercase tracking-[0.2em] text-accent mt-8 mb-2 rise" style={{ animationDelay: "60ms" }}>
+              All research projects
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-ink rise" style={{ animationDelay: "110ms" }}>
+              Projects
+            </h1>
+            <span className="heading-bar rise" aria-hidden="true" style={{ animationDelay: "160ms" }} />
+            <p className="mt-5 max-w-2xl text-muted leading-relaxed rise" style={{ animationDelay: "200ms" }}>
+              Work spanning 3D scene understanding and multimodal models, video world models,
+              medical image analysis, and socially aware robot navigation.
+            </p>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-ink rise" style={{ animationDelay: "110ms" }}>
-            Projects
-          </h1>
-          <span className="heading-bar rise" aria-hidden="true" style={{ animationDelay: "160ms" }} />
-          <p className="mt-5 max-w-2xl text-muted leading-relaxed rise" style={{ animationDelay: "200ms" }}>
-            Work spanning 3D scene understanding and multimodal models, video world models,
-            medical image analysis, and socially aware robot navigation.
-          </p>
-        </div>
 
-        <ol className="space-y-4 sm:space-y-5 pb-6">
-          {projects.map((p, i) => (
-            <ProjectItem key={p.slug} p={p} delay={i * 60} />
-          ))}
-        </ol>
-
-        <Footer />
-      </main>
-      <BackToTop />
+          <ol className="space-y-4 sm:space-y-5 pb-6">
+            {projects.map((p) => (
+              <ProjectItem key={p.slug} p={p} />
+            ))}
+          </ol>
+        </main>
+        <BackToTop />
+      </div>
+      <Footer />
     </>
   );
 }

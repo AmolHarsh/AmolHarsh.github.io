@@ -4,10 +4,11 @@ export const profile = {
   blurb:
     "I am a Computer Vision M.Sc. student at MBZUAI, advised by Prof. Fahad Shahbaz Khan. My research is on 3D scene understanding and multimodal models, with applied work in healthcare imaging and robotics. I have held research positions at Microsoft Research India, UC San Diego (MOSAIC Lab), and SUTD (MARVL Lab).",
   badge: "Ground3D-LMM accepted at ECCV 2026",
+  badgeHref: "https://amolharsh.github.io/ground3d-lmm/",
   location: "Abu Dhabi, UAE",
   email: "Amol.Harsh@mbzuai.ac.ae",
   phone: "+971 50 662 6087",
-  avatar: "/profile.jpg",
+  avatar: "/profile.webp",
   links: {
     github: "https://github.com/AmolHarsh",
     linkedin: "https://www.linkedin.com/in/amol-harsh-355523141/",

@@ -49,7 +49,7 @@ export function MobileNav() {
         aria-expanded={open}
         aria-controls="mobile-nav"
         onClick={() => setOpen((o) => !o)}
-        className="ml-1 p-2 -mr-2 rounded-md text-muted hover:text-ink hover:bg-surface transition-colors"
+        className="icon-button ml-1 -mr-2 h-9 w-9 text-muted"
       >
         <svg
           viewBox="0 0 24 24"
@@ -57,29 +57,41 @@ export function MobileNav() {
           stroke="currentColor"
           strokeWidth="1.8"
           strokeLinecap="round"
-          className="h-5 w-5"
+          className="menu-icon h-5 w-5"
           aria-hidden="true"
         >
-          {open ? (
-            <path d="M6 6l12 12M18 6 6 18" />
-          ) : (
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          )}
+          <path className="m-top" d="M4 7h16" />
+          <path className="m-mid" d="M4 12h16" />
+          <path className="m-bot" d="M4 17h16" />
         </svg>
       </button>
 
-      {/* Positioned against the sticky <header>, so it spans the full width just below it. */}
+      {/* Both layers are positioned against the sticky <header>, so they span the full width just below it. */}
+
+      {/* Veils the page while the menu is open, so a tap outside closes the menu without following a link underneath. */}
+      <div
+        aria-hidden="true"
+        onClick={() => setOpen(false)}
+        className={`absolute inset-x-0 top-full h-[calc(100dvh-3.5rem)] bg-canvas/70
+          transition-all duration-300 ease-out ${open ? "visible opacity-100" : "invisible opacity-0"}`}
+      />
       <div
         id="mobile-nav"
         className={`absolute inset-x-0 top-full border-b border-line bg-canvas shadow-lg
-          transition-all duration-200 ease-out
-          ${open ? "visible opacity-100 translate-y-0" : "invisible opacity-0 -translate-y-1"}`}
+          transition-all duration-300 ease-out
+          ${open ? "visible opacity-100 translate-y-0" : "invisible opacity-0 -translate-y-2"}`}
       >
         <ul className="mx-auto max-w-3xl px-4 sm:px-6 py-2">
-          {navItems.map((it) => {
+          {navItems.map((it, i) => {
             const on = active === it.id;
             return (
-              <li key={it.id} className="border-b border-line last:border-0">
+              <li
+                key={it.id}
+                style={{ transitionDelay: open ? `${40 + i * 35}ms` : "0ms" }}
+                className={`border-b border-line last:border-0 transition duration-300 ease-out ${
+                  open ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2"
+                }`}
+              >
                 <a
                   href={`/#${it.id}`}
                   aria-current={on ? "true" : undefined}
