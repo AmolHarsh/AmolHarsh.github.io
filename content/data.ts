@@ -9,6 +9,8 @@ export const profile = {
   email: "Amol.Harsh@mbzuai.ac.ae",
   phone: "+971 50 662 6087",
   avatar: "/profile.webp",
+  // Ways of walking into the avatar photo; every clip ends on it. They take turns.
+  avatarClips: ["/portrait-far.mp4", "/portrait-side.mp4"],
   links: {
     github: "https://github.com/AmolHarsh",
     linkedin: "https://www.linkedin.com/in/amol-harsh-355523141/",

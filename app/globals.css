@@ -443,9 +443,9 @@ a {
   }
 
   /* ================= Hero ================= */
-  /* The photo in a slowly turning gradient ring. Portrait.tsx draws points over
-     it (on load, and under the pointer) and tilts the plate; without JS, or with
-     reduced motion, it is simply the photo. */
+  /* The photo in a slowly turning gradient ring. Portrait.tsx plays the walk-in
+     behind it, draws points over it under the pointer and tilts the plate;
+     without JS, or with reduced motion, it is simply the photo. */
   .portrait {
     position: relative;
     border-radius: 9999px;
@@ -473,17 +473,37 @@ a {
     opacity: 0.28;
   }
   .portrait-disc {
+    position: relative;
     display: block;
     overflow: hidden;
     border-radius: inherit;
     border: 3px solid var(--color-canvas);
-    background: var(--color-canvas);
+    background: radial-gradient(circle at 50% 50%, #d0d9de, #c0c9cd); /* the photo's wall, empty */
   }
+  .portrait-clip,
   .portrait img {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  .portrait-clip {
+    visibility: hidden;
+  }
+  .portrait[data-clip="ready"] .portrait-clip {
+    visibility: visible;
+  }
+  .portrait-again {
+    position: absolute;
+    inset: 0;
+    display: none;
+    border-radius: inherit;
+    cursor: pointer;
+  }
+  .portrait[data-clip="ready"] .portrait-again {
+    display: block;
   }
   .portrait-points {
     position: absolute;
@@ -493,16 +513,16 @@ a {
     translate: -50% -50%;
     pointer-events: none;
   }
-  .js .portrait[data-view="intro"] img {
-    opacity: 0;
+  .portrait img {
+    transition: opacity 0.35s ease;
   }
-  .portrait[data-view="photo"] img {
-    transition: opacity 0.2s ease;
+  .portrait:is([data-view="wait"], [data-view="clip"]) img {
+    opacity: 0;
   }
   /* Until the script takes over the photo waits; if it never does, it fades in. */
   .js .portrait[data-view="boot"] img {
     opacity: 0;
-    animation: appear 0.5s ease 1.4s forwards;
+    animation: appear 0.5s ease 2.6s forwards;
   }
 
   /* Status badge with a light sweep across it every few seconds. */
@@ -1082,6 +1102,8 @@ a {
   .rail-node,
   .skip-link,
   .portrait-points,
+  .portrait-clip,
+  .portrait-again,
   .no-print {
     display: none !important;
   }

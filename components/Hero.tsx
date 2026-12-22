@@ -68,7 +68,7 @@ export function Hero() {
         </div>
 
         <div className="mb-7 sm:mb-0 shrink-0 self-start sm:self-auto rise" style={{ animationDelay: "60ms" }}>
-          <Portrait src={profile.avatar} alt={profile.name} />
+          <Portrait src={profile.avatar} clips={profile.avatarClips} alt={profile.name} />
         </div>
       </div>
 
