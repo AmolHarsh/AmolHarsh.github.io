@@ -96,7 +96,7 @@ export const projects = [
     advisor: "Prof. Tauhidur Rahman",
     affiliation: "MOSAIC Lab, UC San Diego",
     period: "Aug 2024 – Dec 2024",
-    status: "2 papers (KI Reports, Scientific Reports)",
+    status: "3 papers (KI Reports, Kidney Medicine, Scientific Reports)",
     role: "Lead developer",
     summary:
       "A deep-learning pipeline for nailfold capillary video analysis, now underpinning two clinical papers on chronic kidney disease.",
