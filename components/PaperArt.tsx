@@ -10,7 +10,7 @@
  * cue in seconds.
  */
 
-export type ArtKind = "ground3d" | "mapckd" | "tnfc" | "speaking" | "worldai" | "sango";
+export type ArtKind = "ground3d" | "mapckd" | "density" | "tnfc" | "speaking" | "worldai" | "sango";
 
 type Pt = [number, number];
 
@@ -28,6 +28,15 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Many dots as one path: strokes of no real length with round caps. */
 const dots = (pts: Pt[]) => pts.map(([x, y]) => `M${x} ${y}h.01`).join("");
+
+/** One capillary as it looks through the microscope: up, around and back down. */
+const hairpin = (x: number, base: number, h: number, w = 10) =>
+  `M ${x} ${base} C ${x} ${base - h}, ${x + w} ${base - h}, ${x + w} ${base}`;
+
+/** A kidney and its ureter, centered on 160, 102. */
+const KIDNEY =
+  "M 172 66 C 140 62, 128 96, 138 120 C 146 140, 176 142, 182 124 C 186 112, 172 108, 172 98 C 172 88, 188 84, 184 74 C 182 68, 178 66, 172 66 Z";
+const URETER = "M 172 98 C 182 98, 192 100, 200 106";
 
 /** When in the scene a part starts to move. */
 const at = (seconds: number) => ({ "--at": `${seconds}s` }) as React.CSSProperties;
@@ -139,8 +148,6 @@ function MapCkd() {
     const [x1, y1] = p(a1);
     return `M ${x0} ${y0} A ${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1} ${y1}`;
   };
-  const hairpin = (x: number, base: number, h: number, w = 9) =>
-    `M ${x} ${base} C ${x} ${base - h}, ${x + w} ${base - h}, ${x + w} ${base}`;
 
   return (
     <Frame id="ckd">
@@ -163,12 +170,12 @@ function MapCkd() {
       {/* kidney */}
       <g className="a-beat">
         <path
-          d="M 172 66 C 140 62, 128 96, 138 120 C 146 140, 176 142, 182 124 C 186 112, 172 108, 172 98 C 172 88, 188 84, 184 74 C 182 68, 178 66, 172 66 Z"
+          d={KIDNEY}
           className="f-acc s-acc"
           fillOpacity="0.16"
           strokeWidth="2.6"
         />
-        <path d="M 172 98 C 182 98, 192 100, 200 106" className="s-acc" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <path d={URETER} className="s-acc" strokeWidth="2.4" fill="none" strokeLinecap="round" />
       </g>
 
       {/* fingertip with nailfold capillaries */}
@@ -198,11 +205,64 @@ function MapCkd() {
   );
 }
 
-/* 3. Time-resolved capillaroscopy — a stack of video frames, capillary loops
+/* 3. Capillary density and kidney injury — the fingertip through a microscope
+   beside the kidney: dense capillaries with a healthy one, sparse capillaries
+   with a scarred one. */
+function Density() {
+  const views: { y: number; label: string; fill: string; stroke: string; loops: Pt[]; scars: Pt[] }[] = [
+    {
+      y: 55,
+      label: "dense",
+      fill: "f-acc",
+      stroke: "s-acc",
+      loops: [[81, 52], [91, 52], [101, 52], [111, 52], [121, 52], [86, 76], [96, 76], [106, 76], [116, 76]],
+      scars: [],
+    },
+    {
+      y: 145,
+      label: "sparse",
+      fill: "f-warm",
+      stroke: "s-warm",
+      loops: [[87, 142], [114, 142], [101, 166]],
+      scars: [[157, 80], [146, 94], [161, 99], [150, 114], [165, 126]],
+    },
+  ];
+
+  return (
+    <Frame id="dens">
+      {views.map(({ y, label, fill, stroke, loops, scars }) => (
+        <g key={label}>
+          {/* what the microscope shows */}
+          <circle cx="104" cy={y} r="38" className="f-paper s-soft" strokeWidth="1.6" />
+          {loops.map(([x, base]) => (
+            <g key={`${x}-${base}`} fill="none" strokeLinecap="round">
+              <path d={hairpin(x, base, 25, 6)} className="s-warm" strokeWidth="2.6" />
+              <path d={hairpin(x, base, 25, 6)} className="s-paper a-blood" strokeWidth="1.3" strokeDasharray="0.1 7.9" />
+            </g>
+          ))}
+          <path d={`M 149 ${y}H190`} className="s-soft a-flow" strokeWidth="1.6" strokeDasharray="4 4" />
+          <text x="169" y={y - 8} textAnchor="middle" className="t-soft" fontSize="12">
+            {label}
+          </text>
+          {/* the kidney that goes with it */}
+          <g transform={`translate(218 ${y}) scale(0.86) translate(-160 -102)`}>
+            <g className={scars.length ? undefined : "a-beat"}>
+              <path d={KIDNEY} className={`${fill} ${stroke}`} fillOpacity="0.16" strokeWidth="2.9" />
+              <path d={URETER} className={stroke} strokeWidth="2.7" fill="none" strokeLinecap="round" />
+              {scars.map(([sx, sy], i) => (
+                <circle key={sy} cx={sx} cy={sy} r="4" className={`${fill} a-pop`} style={at(r1(0.6 + i * 0.35))} />
+              ))}
+            </g>
+          </g>
+        </g>
+      ))}
+    </Frame>
+  );
+}
+
+/* 4. Time-resolved capillaroscopy — a stack of video frames, capillary loops
    detected in each, and their density traced over time. */
 function Tnfc() {
-  const hairpin = (x: number, base: number, h: number, w = 10) =>
-    `M ${x} ${base} C ${x} ${base - h}, ${x + w} ${base - h}, ${x + w} ${base}`;
   const loops: { x: number; h: number; box: boolean }[] = [
     { x: 46, h: 46, box: true },
     { x: 74, h: 54, box: false },
@@ -275,7 +335,7 @@ function Tnfc() {
   );
 }
 
-/* 4. Public speaking — a speaker's voice, gestures and words, read by a model
+/* 5. Public speaking — a speaker's voice, gestures and words, read by a model
    that returns feedback. */
 function Speaking() {
   // The voice, as bars. Split into three sets that swell at different moments.
@@ -354,7 +414,7 @@ function Speaking() {
   );
 }
 
-/* 5. The World of AI — a world woven from a neural network, for students. */
+/* 6. The World of AI — a world woven from a neural network, for students. */
 function WorldAi() {
   const cx = 160;
   const cy = 108;
@@ -431,7 +491,7 @@ function WorldAi() {
   );
 }
 
-/* 6. SANGO — a robot that plans around *groups* of people rather than
+/* 7. SANGO — a robot that plans around *groups* of people rather than
    threading between individuals. */
 const ROUTE = "M 34 172 C 92 172, 112 112, 160 104 S 214 76, 228 86 S 270 96, 292 32";
 
@@ -510,6 +570,7 @@ function Sango() {
 const ART: Record<ArtKind, () => React.JSX.Element> = {
   ground3d: Ground3D,
   mapckd: MapCkd,
+  density: Density,
   tnfc: Tnfc,
   speaking: Speaking,
   worldai: WorldAi,

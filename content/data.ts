@@ -57,7 +57,7 @@ export const projects = [
       "A unified 3D large multimodal model that jointly produces point-level segmentation masks and metric-consistent numerical answers about a scene.",
     bullets: [
       "Unified 3D LMM that, for the first time, jointly produces point-level 3D segmentation masks and metric-consistent numerical responses (size, distance, clearance) at object and part granularity.",
-      "Proposed the 3D Grounded Measurement task and constructed Ground3D, a corpus of roughly 3M QA pairs across 2.5K ScanNet and ScanNet++ scenes with dense object and part annotations and multi-turn grounded dialogue.",
+      "Proposed the 3D Grounded Measurement task and constructed Ground3D, a corpus of about 2.5M QA pairs across 2.5K ScanNet and ScanNet++ scenes with dense object and part annotations and multi-turn grounded dialogue.",
       "Achieves SOTA across object- and part-level grounding; +5.15% mIoU over Reason3D and ~20% improvement on ScanRefer instance grounding, with markedly lower metric error than image-only baselines.",
       "Released the Ground3D dataset publicly on Hugging Face, with nearly 90,000 downloads to date.",
     ],
@@ -192,13 +192,24 @@ export const publications = [
     authors:
       "A. Ahmadi, M. Rahaman, A. Harsh, X. Li, J. Yang, B. Ghanim, S. Dasgupta, T. Rahman, A. J. H. M. Houben, M. Hepokoski, J. H. Ix, R. Malhotra",
     title:
-      "Associations of blood and urine mitochondrial DNA with kidney function and nailfold microvascular measures in chronic kidney disease: the MAP-CKD study",
+      "Associations of Blood and Urine Mitochondrial DNA With Kidney Function and Nailfold Microvascular Measures in Chronic Kidney Disease: The MAP-CKD Study",
     art: "mapckd" as const,
+    venue: "Kidney Medicine",
+    year: 2026,
+    status: "Published",
+    me: "A. Harsh",
+    links: [{ label: "paper", href: "https://doi.org/10.1016/j.xkme.2026.101636" }],
+  },
+  {
+    authors:
+      "R. Malhotra, A. Ahmadi, M. Rahaman, A. Harsh, J. Yang, B. Ghanim, S. Dasgupta, R. N. Weinreb, H. Zhang, T. Rahman, A. J. H. M. Houben, J. H. Ix",
+    title: "Nailfold Capillary Density and Kidney Injury in CKD",
+    art: "density" as const,
     venue: "Kidney International Reports",
     year: 2026,
-    status: "Accepted",
+    status: "Published",
     me: "A. Harsh",
-    links: [],
+    links: [{ label: "paper", href: "https://doi.org/10.1016/j.ekir.2026.107033" }],
   },
   {
     authors:

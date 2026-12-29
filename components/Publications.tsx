@@ -41,7 +41,7 @@ function Status({ status }: { status: string }) {
 
 /** Where the title and picture lead: the project page if there is one, else the paper. */
 function mainLink(links: { label: string; href: string }[]) {
-  return links.find((l) => l.label === "project page") ?? links.find((l) => l.label === "arXiv");
+  return links.find((l) => l.label === "project page") ?? links.find((l) => l.label === "arXiv" || l.label === "paper");
 }
 
 export function Publications() {
